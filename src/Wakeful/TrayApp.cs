@@ -1,0 +1,412 @@
+using System.ComponentModel;
+using System.Globalization;
+using Microsoft.Win32;
+using Wakeful.Core;
+
+namespace Wakeful;
+
+/// <summary>
+/// The tray icon, its menu and the glue between settings and the keep-awake loop.
+/// There is no main window; the app lives until Exit is chosen.
+/// </summary>
+internal sealed class TrayApp : ApplicationContext
+{
+    private static readonly TimeSpan FailureNoticeInterval = TimeSpan.FromMinutes(30);
+
+    private readonly SettingsStore _store;
+    private readonly SynchronizationContext _ui;
+    private readonly TrayIcons _icons = new();
+    private readonly ContextMenuStrip _menu;
+    private readonly ToolStripMenuItem _activeItem;
+    private readonly ToolStripMenuItem _startupItem;
+    private readonly NotifyIcon _notifyIcon;
+    private readonly KeepAwakeService _service;
+    private readonly System.Windows.Forms.Timer _exitTimer;
+
+    private AppSettings _saved;
+    private CommandLineOptions _overrides;
+    private DateTime? _exitAtUtc;
+    private DateTime _lastFailureNoticeUtc = DateTime.MinValue;
+    private SettingsForm? _settingsForm;
+    private AboutForm? _aboutForm;
+    private bool _exiting;
+
+    public TrayApp(SettingsStore store, AppSettings saved, CommandLineOptions overrides, SingleInstance? instance)
+    {
+        _store = store;
+        _saved = saved;
+        _overrides = overrides;
+
+        // Creating the first control installs the WinForms synchronization context.
+        _menu = new ContextMenuStrip();
+        _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+
+        _activeItem = new ToolStripMenuItem("&Active", null, (_, _) => ToggleActive());
+        _startupItem = new ToolStripMenuItem("Start with &Windows", null, (_, _) => ToggleStartWithWindows());
+        _menu.Items.AddRange(
+        [
+            _activeItem,
+            new ToolStripSeparator(),
+            new ToolStripMenuItem("&Settings…", null, (_, _) => ShowSettings()),
+            _startupItem,
+            new ToolStripSeparator(),
+            new ToolStripMenuItem("A&bout", null, (_, _) => ShowAbout()),
+            new ToolStripMenuItem("E&xit", null, (_, _) => ExitThread()),
+        ]);
+        _activeItem.Font = new Font(_activeItem.Font, FontStyle.Bold); // double-click action
+
+        _service = new KeepAwakeService(new WindowsKeepAwakeNative(), KeepAwakeOptions.FromSettings(Effective), _ui);
+        _service.StateChanged += (_, _) => UpdateUi();
+        _service.PulseFailed += OnPulseFailed;
+
+        _notifyIcon = new NotifyIcon
+        {
+            ContextMenuStrip = _menu,
+            Icon = _icons.Get(active: false),
+            Text = "Wakeful",
+        };
+        _notifyIcon.MouseDoubleClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                ToggleActive();
+            }
+        };
+
+        _exitTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+        _exitTimer.Tick += (_, _) => OnExitTimerTick();
+
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+
+        SyncStartupEntry();
+
+        if (overrides.ExitAfterMinutes is int minutes)
+        {
+            SetExitAfter(minutes);
+        }
+
+        _notifyIcon.Visible = true;
+        if (!(saved.StartInactive || overrides.StartOff))
+        {
+            TryRun(_service.Start, "Wakeful could not start");
+        }
+
+        UpdateUi();
+
+        if (store.LastLoadError is { } loadError)
+        {
+            ShowBalloon("Settings were reset", loadError, ToolTipIcon.Warning);
+        }
+
+        instance?.Listen(args => _ui.Post(_ => HandleForwardedArguments(args), null));
+    }
+
+    /// <summary>The saved settings with any command-line overrides applied.</summary>
+    private AppSettings Effective => _overrides.ApplyTo(_saved);
+
+    protected override void ExitThreadCore()
+    {
+        if (!_exiting)
+        {
+            _exiting = true;
+
+            // Stop the timer and clear SetThreadExecutionState before anything else.
+            _service.Dispose();
+            _exitTimer.Stop();
+
+            SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+            SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+
+            _settingsForm?.Close();
+            _aboutForm?.Close();
+            _notifyIcon.Visible = false;
+        }
+
+        base.ExitThreadCore();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _service.Dispose();
+            _exitTimer.Dispose();
+            _notifyIcon.Dispose();
+            _menu.Dispose();
+            _icons.Dispose();
+            _settingsForm?.Dispose();
+            _aboutForm?.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    private void ToggleActive() => TryRun(_service.Toggle, "Wakeful could not change state");
+
+    private void ToggleStartWithWindows()
+    {
+        var updated = _saved.Clone();
+        updated.StartWithWindows = !updated.StartWithWindows;
+        TrySaveSettings(updated, clearOverrides: false);
+    }
+
+    private void ShowSettings()
+    {
+        if (_settingsForm is { IsDisposed: false })
+        {
+            _settingsForm.Activate();
+            return;
+        }
+
+        _settingsForm = new SettingsForm(Effective, _store.FilePath, settings => TrySaveSettings(settings, clearOverrides: true));
+        _settingsForm.FormClosed += (_, _) =>
+        {
+            _settingsForm?.Dispose();
+            _settingsForm = null;
+        };
+        _settingsForm.Show();
+        _settingsForm.Activate();
+    }
+
+    private void ShowAbout()
+    {
+        if (_aboutForm is { IsDisposed: false })
+        {
+            _aboutForm.Activate();
+            return;
+        }
+
+        _aboutForm = new AboutForm(_store.FilePath);
+        _aboutForm.FormClosed += (_, _) =>
+        {
+            _aboutForm?.Dispose();
+            _aboutForm = null;
+        };
+        _aboutForm.Show();
+        _aboutForm.Activate();
+    }
+
+    /// <summary>
+    /// Saves <paramref name="settings"/> and applies them at once. Returns an error message,
+    /// or null on success. Saving from the dialog replaces any command-line overrides.
+    /// </summary>
+    private string? TrySaveSettings(AppSettings settings, bool clearOverrides)
+    {
+        var errors = SettingsValidator.Validate(settings);
+        if (errors.Count > 0)
+        {
+            return string.Join(Environment.NewLine, errors);
+        }
+
+        try
+        {
+            _store.Save(settings);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return $"The settings could not be saved to {_store.FilePath}: {ex.Message}";
+        }
+
+        _saved = SettingsValidator.Normalize(settings);
+        if (clearOverrides)
+        {
+            _overrides = _overrides with { IntervalSeconds = null, Key = null, Mode = null };
+        }
+
+        string? error = null;
+        try
+        {
+            StartupRegistration.Apply(_saved.StartWithWindows);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            error = $"The settings were saved, but Start with Windows could not be changed: {ex.Message}";
+        }
+
+        TryRun(() => _service.Configure(KeepAwakeOptions.FromSettings(Effective)), "The new settings could not be applied");
+        UpdateUi();
+        return error;
+    }
+
+    /// <summary>Arguments from a second copy of Wakeful that was started while this one runs.</summary>
+    private void HandleForwardedArguments(string[] args)
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        var result = CommandLineParser.Parse(args);
+        if (!result.Success)
+        {
+            ShowBalloon("Wakeful", result.Error!, ToolTipIcon.Error);
+            return;
+        }
+
+        var options = result.Options!;
+        if (!options.HasAny || options.ShowHelp)
+        {
+            ShowBalloon("Wakeful is already running", "Double-click the cup to turn it on or off; right-click for options.", ToolTipIcon.Info);
+            return;
+        }
+
+        _overrides = _overrides with
+        {
+            IntervalSeconds = options.IntervalSeconds ?? _overrides.IntervalSeconds,
+            Key = options.Key ?? _overrides.Key,
+            Mode = options.Mode ?? _overrides.Mode,
+        };
+        TryRun(() => _service.Configure(KeepAwakeOptions.FromSettings(Effective)), "The options could not be applied");
+
+        if (options.StartOff)
+        {
+            TryRun(_service.Stop, "Wakeful could not change state");
+        }
+
+        if (options.ExitAfterMinutes is int minutes)
+        {
+            SetExitAfter(minutes);
+        }
+
+        UpdateUi();
+        ShowBalloon("Wakeful", "Options applied: " + DescribeState(), ToolTipIcon.Info);
+    }
+
+    private void SetExitAfter(int minutes)
+    {
+        _exitAtUtc = DateTime.UtcNow.AddMinutes(minutes);
+        _exitTimer.Start();
+    }
+
+    private void OnExitTimerTick()
+    {
+        if (_exitAtUtc is { } exitAt && DateTime.UtcNow >= exitAt)
+        {
+            _exitTimer.Stop();
+            ExitThread();
+            return;
+        }
+
+        UpdateTooltip();
+    }
+
+    private void SyncStartupEntry()
+    {
+        try
+        {
+            // A Run entry made outside Wakeful (or before settings.json was lost) wins.
+            if (!_saved.StartWithWindows && StartupRegistration.IsEnabled())
+            {
+                _saved.StartWithWindows = true;
+                _store.Save(_saved);
+            }
+
+            // Rewrites the entry if the exe has moved since it was made.
+            if (_saved.StartWithWindows)
+            {
+                StartupRegistration.Apply(true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // Not fatal: the menu still shows the saved choice.
+        }
+    }
+
+    private void OnPulseFailed(object? sender, KeepAwakeErrorEventArgs e)
+    {
+        if (DateTime.UtcNow - _lastFailureNoticeUtc < FailureNoticeInterval)
+        {
+            return;
+        }
+
+        _lastFailureNoticeUtc = DateTime.UtcNow;
+        var detail = e.Error is Win32Exception
+            ? "Windows blocked the simulated key press. This happens while an app running as administrator, a UAC prompt or the lock screen has focus."
+            : e.Error.Message;
+        ShowBalloon("Wakeful could not keep the PC awake", detail, ToolTipIcon.Warning);
+    }
+
+    private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+    {
+        // Switching between light and dark mode raises the General category.
+        if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.VisualStyle)
+        {
+            _ui.Post(_ => UpdateUi(), null);
+        }
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) =>
+        _ui.Post(_ =>
+        {
+            _icons.Reset();
+            UpdateUi();
+        }, null);
+
+    private void UpdateUi()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        var active = _service.IsActive;
+        _notifyIcon.Icon = _icons.Get(active);
+        _activeItem.Checked = active;
+        _startupItem.Checked = _saved.StartWithWindows;
+        UpdateTooltip();
+    }
+
+    private void UpdateTooltip()
+    {
+        var text = "Wakeful: " + DescribeState();
+        if (_exitAtUtc is { } exitAt)
+        {
+            var left = exitAt - DateTime.UtcNow;
+            var minutes = Math.Max(1, (int)Math.Ceiling(left.TotalMinutes));
+            text += string.Create(CultureInfo.CurrentCulture, $"\nExits in {minutes} min");
+        }
+
+        // NotifyIcon.Text is limited to 127 characters.
+        if (text.Length > 127)
+        {
+            text = text[..127];
+        }
+
+        if (_notifyIcon.Text != text)
+        {
+            _notifyIcon.Text = text;
+        }
+    }
+
+    private string DescribeState()
+    {
+        var options = _service.Options;
+        var seconds = (int)options.Interval.TotalSeconds;
+        var how = options.Mode == KeepAwakeMode.KeyPress
+            ? $"presses {options.Key.DisplayName} every {seconds} s"
+            : $"execution state, renewed every {seconds} s";
+        return (_service.IsActive ? "Active" : "Inactive") + " (" + how + ")";
+    }
+
+    private void ShowBalloon(string title, string text, ToolTipIcon icon)
+    {
+        if (!_exiting)
+        {
+            _notifyIcon.ShowBalloonTip(5000, title, text, icon);
+        }
+    }
+
+    private void TryRun(Action action, string failureTitle)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or ArgumentException)
+        {
+            ShowBalloon(failureTitle, ex.Message, ToolTipIcon.Error);
+        }
+    }
+}

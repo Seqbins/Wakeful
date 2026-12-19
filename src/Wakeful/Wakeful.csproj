@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>Wakeful</RootNamespace>
+    <AssemblyName>Wakeful</AssemblyName>
+    <ApplicationIcon>Assets\wakeful.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <ApplicationUseCompatibleTextRendering>false</ApplicationUseCompatibleTextRendering>
+    <Description>Keeps your Windows PC awake from the system tray.</Description>
+  </PropertyGroup>
+
+  <!--
+    Single self-contained exe whenever a runtime identifier is given, so the documented command
+    works as is:  dotnet publish src/Wakeful -c Release -r win-x64 -p:PublishSingleFile=true
+  -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\cup-*.ico" LogicalName="Wakeful.Assets.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!--
+    The Windows Desktop runtime pack also carries WPF's native libraries. A WinForms app never
+    loads them, so leave them out: the publish folder then holds just Wakeful.exe.
+  -->
+  <Target Name="DropWpfNativeLibraries" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+        Condition="'%(Filename)' == 'D3DCompiler_47_cor3' or '%(Filename)' == 'PenImc_cor3' or '%(Filename)' == 'PresentationNative_cor3' or '%(Filename)' == 'wpfgfx_cor3' or '%(Filename)' == 'vcruntime140_cor3'" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Wakeful.Core\Wakeful.Core.csproj" />
+  </ItemGroup>
+
+</Project>
