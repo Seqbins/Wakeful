@@ -49,7 +49,8 @@ from Caffeine.
 
 1. Download `Wakeful-<version>-win-x64.exe` from the
    [latest release](https://github.com/Seqbins/Wakeful/releases/latest).
-2. Optional: check it against the `.sha256` file published next to it:
+2. Optional: compare its hash with the SHA-256 digest GitHub shows next to the file on the
+   release page:
    ```powershell
    Get-FileHash .\Wakeful-*-win-x64.exe -Algorithm SHA256
    ```
