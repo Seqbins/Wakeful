@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Platform-neutral logic (settings, validation, command line, keep-awake loop).
+    Kept free of WinForms so it can be unit tested on any OS.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Wakeful.Core</RootNamespace>
+    <!-- Needed by the [LibraryImport] source generator. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Wakeful.Core.Tests" />
+  </ItemGroup>
+
+</Project>
