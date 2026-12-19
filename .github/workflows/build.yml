@@ -1,0 +1,134 @@
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build:
+    name: Build, test and publish
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Work out the version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like 'refs/tags/v*') {
+            $version = $env:GITHUB_REF_NAME.Substring(1)
+          } else {
+            $version = "0.0.0-ci.$env:GITHUB_RUN_NUMBER"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "Version: $version"
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --configuration Release --no-restore -p:Version=${{ steps.version.outputs.version }}
+
+      - name: Test
+        run: dotnet test --configuration Release --no-build --logger "trx;LogFileName=test-results.trx" --results-directory artifacts/test-results
+
+      - name: Publish single-file exe
+        run: >
+          dotnet publish src/Wakeful/Wakeful.csproj
+          --configuration Release
+          --runtime win-x64
+          -p:PublishSingleFile=true
+          -p:Version=${{ steps.version.outputs.version }}
+          --output artifacts/publish
+
+      # Runs the real exe: tray start-up, the keep-awake timer, argument forwarding to the
+      # running instance, a mode switch, and a clean exit through --exit-after.
+      - name: Smoke test the exe
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $exe = (Resolve-Path artifacts/publish/Wakeful.exe).Path
+          $first = Start-Process $exe -ArgumentList '2', '--exit-after', '1' -PassThru
+          $null = $first.Handle  # keeps the exit code readable after the process ends
+          Start-Sleep -Seconds 8
+          if ($first.HasExited) { throw "Wakeful exited early with code $($first.ExitCode)" }
+
+          foreach ($forwarded in @('30 --key F16', '--mode stes', '--startoff')) {
+            $second = Start-Process $exe -ArgumentList $forwarded -PassThru -Wait
+            if ($second.ExitCode -ne 0) { throw "Second instance ($forwarded) returned $($second.ExitCode)" }
+            if ($first.HasExited) { throw "First instance died after receiving: $forwarded" }
+            "Forwarded: $forwarded"
+            Start-Sleep -Seconds 2
+          }
+
+          if (-not $first.WaitForExit(120000)) {
+            $first.Kill()
+            throw "Wakeful did not exit after --exit-after 1"
+          }
+          if ($first.ExitCode -ne 0) { throw "Wakeful exited with code $($first.ExitCode)" }
+          "Smoke test passed."
+
+      - name: Name and checksum the exe
+        shell: pwsh
+        run: |
+          $name = "Wakeful-${{ steps.version.outputs.version }}-win-x64.exe"
+          New-Item -ItemType Directory -Force artifacts/dist | Out-Null
+          Copy-Item artifacts/publish/Wakeful.exe "artifacts/dist/$name"
+          $hash = (Get-FileHash "artifacts/dist/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Out-File -Encoding ascii "artifacts/dist/$name.sha256"
+          Get-ChildItem artifacts/dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Wakeful-win-x64
+          path: artifacts/dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results
+          path: artifacts/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+  release:
+    name: Attach to GitHub release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Wakeful-win-x64
+          path: dist
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
