@@ -1,0 +1,138 @@
+using Wakeful.Core;
+
+namespace Wakeful.Core.Tests;
+
+public sealed class SettingsStoreTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "wakeful-tests-" + Guid.NewGuid().ToString("N"));
+
+    private string FilePath => Path.Combine(_dir, "Wakeful", "settings.json");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir))
+        {
+            Directory.Delete(_dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Load_returns_defaults_when_the_file_is_missing()
+    {
+        var store = new SettingsStore(FilePath);
+
+        var settings = store.Load();
+
+        Assert.Equal(new AppSettings(), settings);
+        Assert.Equal(59, settings.IntervalSeconds);
+        Assert.Equal("F15", settings.Key);
+        Assert.Equal(KeepAwakeMode.KeyPress, settings.Mode);
+        Assert.False(settings.StartWithWindows);
+        Assert.False(settings.StartInactive);
+        Assert.Null(store.LastLoadError);
+    }
+
+    [Fact]
+    public void Save_creates_the_folder_and_round_trips_every_setting()
+    {
+        var store = new SettingsStore(FilePath);
+        var original = new AppSettings
+        {
+            IntervalSeconds = 120,
+            Key = "ScrollLock",
+            Mode = KeepAwakeMode.ExecutionState,
+            StartWithWindows = true,
+            StartInactive = true,
+        };
+
+        store.Save(original);
+        var loaded = new SettingsStore(FilePath).Load();
+
+        Assert.True(File.Exists(FilePath));
+        Assert.Equal(original, loaded);
+        Assert.False(File.Exists(FilePath + ".tmp"));
+    }
+
+    [Fact]
+    public void Save_writes_readable_json_with_the_mode_as_text()
+    {
+        var store = new SettingsStore(FilePath);
+
+        store.Save(new AppSettings { Mode = KeepAwakeMode.ExecutionState });
+        var json = File.ReadAllText(FilePath);
+
+        Assert.Contains("\"intervalSeconds\": 59", json, StringComparison.Ordinal);
+        Assert.Contains("\"mode\": \"ExecutionState\"", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Save_stores_the_canonical_key_name()
+    {
+        var store = new SettingsStore(FilePath);
+
+        store.Save(new AppSettings { Key = "scroll" });
+
+        Assert.Equal("ScrollLock", store.Load().Key);
+    }
+
+    [Fact]
+    public void Save_rejects_invalid_settings_and_leaves_the_file_alone()
+    {
+        var store = new SettingsStore(FilePath);
+        store.Save(new AppSettings { IntervalSeconds = 30 });
+
+        Assert.Throws<ArgumentException>(() => store.Save(new AppSettings { IntervalSeconds = 0 }));
+        Assert.Throws<ArgumentException>(() => store.Save(new AppSettings { Key = "LWin" }));
+
+        Assert.Equal(30, store.Load().IntervalSeconds);
+    }
+
+    [Fact]
+    public void Load_replaces_out_of_range_values_with_defaults()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, """{ "intervalSeconds": 99999, "key": "NotAKey", "startInactive": true }""");
+
+        var settings = new SettingsStore(FilePath).Load();
+
+        Assert.Equal(AppSettings.DefaultIntervalSeconds, settings.IntervalSeconds);
+        Assert.Equal(AppSettings.DefaultKey, settings.Key);
+        Assert.True(settings.StartInactive);
+    }
+
+    [Fact]
+    public void Load_accepts_missing_properties_comments_and_any_casing()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, """
+            {
+              // hand-edited
+              "IntervalSeconds": 10,
+              "MODE": "ExecutionState",
+            }
+            """);
+
+        var settings = new SettingsStore(FilePath).Load();
+
+        Assert.Equal(10, settings.IntervalSeconds);
+        Assert.Equal(KeepAwakeMode.ExecutionState, settings.Mode);
+        Assert.Equal("F15", settings.Key);
+    }
+
+    [Theory]
+    [InlineData("this is not json")]
+    [InlineData("null")]
+    [InlineData("""{ "mode": "Turbo" }""")]
+    public void Load_falls_back_to_defaults_and_keeps_a_copy_of_a_corrupt_file(string content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, content);
+        var store = new SettingsStore(FilePath);
+
+        var settings = store.Load();
+
+        Assert.Equal(new AppSettings(), settings);
+        Assert.NotNull(store.LastLoadError);
+        Assert.Equal(content, File.ReadAllText(FilePath + ".bad"));
+    }
+}
