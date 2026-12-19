@@ -10,10 +10,19 @@ history. GitHub shows the SHA-256 digest of each release file on the release pag
 separate checksum file is published. The version is taken from the tag, so `v1.2.3` becomes
 `1.2.3`. A tag with a hyphen, such as `v1.3.0-beta.1`, is marked as a pre-release.
 
+There are two ways to make a release.
+
+**Push a tag.** The release is created for you, with generated notes:
+
 ```bash
 git tag -a v0.1.0 -m "Wakeful 0.1.0"
 git push origin v0.1.0
 ```
+
+**Write it on GitHub.** Go to *Releases → Draft a new release*, type a new tag such as
+`v0.1.0` targeting `main`, fill in the title and notes, and publish. Don't attach a file:
+creating the tag starts the workflow, which adds the exe to your release after a few
+minutes. Your title, notes and pre-release setting are kept.
 
 Before you tag a release:
 

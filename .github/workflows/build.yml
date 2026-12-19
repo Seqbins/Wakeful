@@ -124,9 +124,23 @@ jobs:
           name: Wakeful-win-x64
           path: dist
 
+      # A release can also be written by hand on GitHub (Releases > Draft a new release, with a
+      # new v* tag). Its title, notes and pre-release box are then kept; this job only adds the exe.
+      - name: Check for a release made by hand
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: softprops/action-gh-release@v3
         with:
           files: dist/*
           fail_on_unmatched_files: true
-          generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          # Only when this job creates the release: generated notes, and pre-release for v1.2.0-beta.1 style tags.
+          generate_release_notes: ${{ steps.existing.outputs.exists != 'true' }}
+          prerelease: ${{ (steps.existing.outputs.exists != 'true' && contains(github.ref_name, '-')) || '' }}
