@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+
+    <!-- Overridden by CI from the git tag: dotnet publish -p:Version=1.2.3 -->
+    <Version>0.1.0</Version>
+    <Product>Wakeful</Product>
+    <Authors>Wakeful contributors</Authors>
+    <Copyright>Copyright (c) 2026 Wakeful contributors</Copyright>
+    <RepositoryUrl>https://github.com/Seqbins/Wakeful</RepositoryUrl>
+
+    <!-- Symbols inside the dlls/exe: no loose .pdb files next to the published exe. -->
+    <DebugType>embedded</DebugType>
+
+    <!-- Lets the Windows-only app build on Linux/macOS too (CI uses Windows). -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+</Project>
