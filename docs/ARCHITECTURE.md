@@ -1,0 +1,62 @@
+# Architecture
+
+Wakeful has two projects. `Wakeful.Core` holds everything that can be tested without a screen.
+`Wakeful` is a thin WinForms shell around it.
+
+```text
+Wakeful  (WinForms, net8.0-windows)
+  Program ──▶ SingleInstance ──▶ TrayApp ◀──▶ SettingsForm / AboutForm
+                  ▲                 │
+  second launch ──┘ named pipe      │ uses
+                                    ▼
+Wakeful.Core  (net8.0, no UI, unit tested)
+  CommandLineParser · SettingsStore · SettingsValidator · KeyCatalog
+  KeepAwakeService ──▶ IKeepAwakeNative ──▶ SendInput / SetThreadExecutionState
+```
+
+## Components
+
+| Type | Responsibility |
+| --- | --- |
+| `AppSettings` | The five user settings and their defaults: 59 s, F15, key-press mode, not at startup, start active. |
+| `SettingsValidator` | Range checks for the interval and checks for the key and mode. `Normalize` replaces bad values with defaults. |
+| `KeyCatalog` | Maps names to virtual-key codes (`F15` ↔ `0x7E`), lists the safe keys, and refuses keys with side effects (Win, Sleep, media and volume keys, mouse buttons). |
+| `SettingsStore` | Reads and writes JSON at `%APPDATA%\Wakeful\settings.json`. It writes atomically through a temporary file and survives a corrupt file. |
+| `CommandLineParser` | Turns `args` into `CommandLineOptions`, which are session-only overrides. |
+| `KeepAwakeService` | Owns the timer. In key mode each tick sends a key press. In STES mode it sets the execution state on start, renews it each tick and clears it on stop or dispose. |
+| `WindowsKeepAwakeNative` | The P/Invoke layer behind `IKeepAwakeNative`. Tests replace it with a fake. |
+| `TrayApp` | An `ApplicationContext` that owns the `NotifyIcon` and menu, merges saved settings with overrides, and applies changes at once. |
+| `SettingsForm` | The dialog. It is built in code with auto-sizing layout panels, so it scales with DPI. |
+| `SingleInstance` | Holds a `Local\` named mutex. The first instance listens on a per-user named pipe (`PipeOptions.CurrentUserOnly`). Later instances send their `args` as a JSON array and exit. |
+| `StartupRegistration` | Manages the `HKCU\…\Run` value. On launch it rewrites the value if the exe has moved. |
+| `TrayIcons` | Loads the embedded `.ico` variant that matches the state and the taskbar theme (`SystemUsesLightTheme`). |
+
+## Threading
+
+`SetThreadExecutionState` records its request **per thread**. The request must be set and
+cleared on the same thread, or it outlives the "off" switch. So `KeepAwakeService` receives the
+UI thread's `SynchronizationContext`, and its `System.Threading.Timer` only *posts* ticks to
+that context. Every call to the native layer therefore runs on the UI thread. Each start
+increments a generation number, so a tick that was queued before a stop or reconfigure is
+ignored.
+
+## Shutdown
+
+On **Exit**, `TrayApp.ExitThreadCore` disposes the service first. That stops the timer and
+calls `SetThreadExecutionState(ES_CONTINUOUS)` to clear the request. It then unhooks the
+`SystemEvents` handlers, closes any open dialogs and hides the icon. `Program` releases the
+mutex last. Windows would also drop the request when the process ends, but Wakeful does not
+rely on that.
+
+## Settings vs. overrides
+
+```text
+effective = overrides.ApplyTo(saved)
+```
+
+- `saved` comes from `settings.json` and changes only when you save the dialog or toggle
+  **Start with Windows**.
+- `overrides` come from the command line, at launch or forwarded from a second instance. Saving
+  the dialog clears the interval, key and mode overrides.
+- **Active / Inactive** is runtime state. It is never saved. Use *Start inactive* to choose
+  the state at launch.

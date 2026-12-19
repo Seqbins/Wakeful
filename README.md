@@ -1,0 +1,256 @@
+<p align="center">
+  <img src="docs/images/wakeful-logo.png" width="96" alt="Wakeful logo: a cup of coffee">
+</p>
+
+<h1 align="center">Wakeful</h1>
+
+<p align="center">
+  Keeps your Windows PC from sleeping or locking. It lives in the system tray, and you double-click the cup to turn it on or off.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Seqbins/Wakeful/actions/workflows/build.yml"><img src="https://github.com/Seqbins/Wakeful/actions/workflows/build.yml/badge.svg" alt="Build status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
+</p>
+
+---
+
+## What it is
+
+Wakeful is a small, open-source tray utility for Windows 10 and 11. While it is **active**, it
+tells Windows that someone is at the keyboard. The screen does not turn off, the PC does not
+sleep, the screen saver and lock screen do not start, and chat apps do not mark you as *Away*.
+It is useful during long downloads, presentations and builds, or while you read without
+touching the keyboard.
+
+It was inspired by [Caffeine](https://www.zhornsoftware.co.uk/caffeine/) from Zhorn Software.
+Wakeful is a separate project written from scratch. It uses no code, icons or other assets
+from Caffeine.
+
+<!-- Screenshot placeholder: replace docs/images/screenshot.png with a real capture
+     of the tray menu and the Settings window. -->
+![Wakeful tray menu and Settings window](docs/images/screenshot.png)
+
+## Features
+
+- **Tray-only app.** It has no main window. Double-click the icon to switch between Active and Inactive. It starts Active.
+- **A key press every *N* seconds.** While active, it sends one simulated key press (key down and key up) through the Win32 `SendInput` API. The default is **F15** every **59 s**.
+- **No-input mode.** You can use `SetThreadExecutionState` instead and send no input at all.
+- **Safe key choices.** The dropdown offers F13–F24, Shift and Scroll Lock, or you can capture any key. Keys with side effects are refused: Windows, Sleep, media and volume keys, and mouse buttons. Lock keys such as Scroll Lock are pressed twice, so their on/off state ends where it started.
+- **Icons for both taskbar themes.** A full, steaming cup means Active and an empty cup means Inactive. Light and dark variants follow your taskbar theme as it changes.
+- **Changes apply at once.** Settings are saved to `%APPDATA%\Wakeful\settings.json` and take effect without a restart.
+- **Start with Windows.** One click in the tray menu turns it on or off. It uses your per-user `Run` key, so you don't need admin rights.
+- **Command line.** You can set the interval, key and mode, start inactive, or exit after a set time.
+- **Single instance.** If you launch Wakeful a second time, it passes its arguments to the copy that is already running and then exits.
+- **A clean exit.** Wakeful stops its timer and clears its execution-state request when it exits.
+- **One portable exe.** It is self-contained, so you don't need to install .NET.
+
+## Install
+
+1. Download `Wakeful-<version>-win-x64.exe` from the
+   [latest release](https://github.com/Seqbins/Wakeful/releases/latest).
+2. Optional: check it against the `.sha256` file published next to it:
+   ```powershell
+   Get-FileHash .\Wakeful-*-win-x64.exe -Algorithm SHA256
+   ```
+3. Put the exe anywhere you like, such as `%LOCALAPPDATA%\Programs\Wakeful\`, and run it.
+
+The exe isn't code-signed, so Windows SmartScreen may warn you the first time you run it.
+Choose **More info → Run anyway**, or build it yourself from source (see below).
+
+To uninstall Wakeful, untick **Start with Windows**, exit the app, and delete the exe and the
+`%APPDATA%\Wakeful` folder.
+
+## Usage
+
+| Action | What happens |
+| --- | --- |
+| **Double-click** the tray cup | Switches between Active and Inactive. |
+| **Right-click** the tray cup | Opens the menu: **Active** ☑, **Settings…**, **Start with Windows** ☑, **About**, **Exit**. |
+| Hover over the cup | Shows the state, the key and interval, and the time left if `--exit-after` is set. |
+
+### Settings
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| Interval (seconds) | `59` | From 1 to 3600. Windows' shortest idle timeout is 1 minute, so a value under 60 is enough. |
+| Key to press | `F15` | F13–F24, Shift, Scroll Lock, or **Press a key to capture…** / **Capture…** to choose any other key. Wakeful warns you if the key might type into the app you are using. |
+| Mode | Simulate key press | Or *SetThreadExecutionState*. See [How it works](#how-it-works). |
+| Start with Windows | Off | Adds `Wakeful` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. |
+| Start inactive | Off | Wakeful starts with the empty cup, so you turn it on when you need it. |
+
+Saving the settings applies them straight away. Wakeful checks your input first: it rejects
+an empty or out-of-range interval and any key it does not know or will not press. The file
+looks like this:
+
+```json
+{
+  "intervalSeconds": 59,
+  "key": "F15",
+  "mode": "KeyPress",
+  "startWithWindows": false,
+  "startInactive": false
+}
+```
+
+`mode` is either `"KeyPress"` or `"ExecutionState"`. You can edit the file by hand. If it can't
+be read, Wakeful keeps a copy as `settings.json.bad`, starts with the defaults and shows a
+notification.
+
+## Command line
+
+```text
+wakeful.exe [seconds] [--key NAME] [--mode key|stes] [--startoff] [--exit-after MINUTES]
+```
+
+| Option | Example | Description |
+| --- | --- | --- |
+| `seconds` | `wakeful.exe 30` | The interval between keep-awake pulses, from 1 to 3600 seconds. |
+| `--key NAME` | `--key F16` | The key to press. Use a name (`F13`–`F24`, `Shift`, `ScrollLock`, `A`, `Space`…) or a hex virtual-key code (`0x7F`). |
+| `--mode key\|stes` | `--mode stes` | `key` simulates a key press. `stes` calls `SetThreadExecutionState` and sends no input. |
+| `--startoff` | `--startoff` | Starts inactive (the empty cup). |
+| `--exit-after MINUTES` | `--exit-after 90` | Exits after this many minutes, from 1 to 43200 (30 days). The tooltip counts down. |
+| `--help` | `--help` | Shows the usage text. |
+
+Options can also be written as `--key=F16`, `-key F16` or `/key:F16`, and they are not case-sensitive.
+
+Command-line options apply **to this session only**. They override the saved settings but are
+never written to `settings.json`. If you save the Settings dialog, the saved values replace them.
+
+If Wakeful is already running, starting it again sends the arguments to the running copy
+through a named pipe. The new process then exits. For example:
+
+```bat
+:: Keep awake for the next two hours, then quit
+wakeful.exe --exit-after 120
+
+:: Switch the running copy to F16 every 30 seconds
+wakeful.exe 30 --key F16
+
+:: Turn the running copy off
+wakeful.exe --startoff
+```
+
+Running `wakeful.exe` with no arguments while Wakeful is already running only shows a reminder
+that it is running.
+
+## How it works
+
+Wakeful has two ways to keep the PC awake.
+
+### 1. Simulate a key press (the default)
+
+Every *N* seconds, Wakeful calls [`SendInput`][sendinput] with a key-down and a key-up event for
+the chosen key. Windows treats this injected input like real typing, so it resets the
+**system idle timer**. Every feature that watches that timer then sees you as present.
+
+- ✅ Stops sleep, the display turning off, the screen saver and the lock screen, including the
+  Group Policy "machine inactivity limit".
+- ✅ Stops Teams, Slack and similar apps from showing you as *Away*.
+- ⚠️ The active app receives the key. Use a key that does nothing, which is why F13–F24 are the
+  defaults: almost no keyboard has them. Shift is also harmless. Wakeful presses Scroll Lock
+  twice, so its state does not change.
+- ⚠️ Windows' *User Interface Privilege Isolation* blocks input sent to an app running as
+  administrator, so the press may not count while such an app has focus. The same applies on
+  the UAC prompt and the lock screen. Wakeful shows a notification when Windows blocks a press.
+- ⚠️ Some games and remote-desktop tools may react to the injected key.
+
+### 2. `SetThreadExecutionState` (no input)
+
+When Wakeful becomes active, it calls [`SetThreadExecutionState`][stes] with
+`ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED`. It renews the call every interval
+and clears it with `ES_CONTINUOUS` when it is turned off or exits. This is the official way for
+an app to say "don't sleep right now", and it is what video players use.
+
+- ✅ No input is simulated, so nothing can reach the active app.
+- ✅ Stops system sleep and the display turning off. The request appears in `powercfg /requests`.
+- ⚠️ It doesn't reset the idle timer. The screen saver can still start, the "lock after
+  inactivity" policy still applies, and chat apps can still mark you as *Away*.
+
+| | Key press | SetThreadExecutionState |
+| --- | :---: | :---: |
+| Prevents sleep | ✅ | ✅ |
+| Keeps the display on | ✅ | ✅ |
+| Prevents the screen saver or auto-lock | ✅ | ❌ |
+| Keeps chat status *Available* | ✅ | ❌ |
+| Sends no input to other apps | ❌ | ✅ |
+| Works with an elevated window in focus | ⚠️ | ✅ |
+
+> Only use Wakeful where your organization's policies allow it. Locking a PC that you leave
+> unattended is still a good habit: press <kbd>Win</kbd>+<kbd>L</kbd>.
+
+[sendinput]: https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput
+[stes]: https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate
+
+## Build from source
+
+You need the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (or newer). Windows
+is needed to *run* the app. The project builds and its tests pass on Linux and macOS too.
+
+```powershell
+git clone https://github.com/Seqbins/Wakeful.git
+cd Wakeful
+dotnet build -c Release
+dotnet test -c Release
+```
+
+To publish the single self-contained exe, which comes out at about 60 MB because it includes
+the .NET runtime:
+
+```powershell
+dotnet publish src/Wakeful -c Release -r win-x64 -p:PublishSingleFile=true -o publish
+# -> publish\Wakeful.exe
+```
+
+To run it straight from source on Windows:
+
+```powershell
+dotnet run --project src/Wakeful -- 30 --key F16
+```
+
+.NET 8 reached end of support in November 2026. The self-contained exe carries its own
+runtime, so it still runs. Moving to .NET 10 means changing `net8.0` to `net10.0` in the
+project files.
+
+The icons are drawn by [`tools/make_icons.py`](tools/make_icons.py). To regenerate them, run
+`pip install pillow` and then `python tools/make_icons.py`.
+
+### Project layout
+
+```text
+src/
+  Wakeful.Core/        Platform-neutral logic, unit tested
+    AppSettings.cs       Settings model and defaults
+    SettingsStore.cs     Load/save %APPDATA%\Wakeful\settings.json
+    SettingsValidator.cs Interval and settings validation
+    KeyCatalog.cs        Key names <-> virtual-key codes, safe and refused keys
+    CommandLine.cs       Command-line parser
+    KeepAwakeService.cs  The timer loop (key press or execution state)
+    NativeMethods.cs     P/Invoke: SendInput, SetThreadExecutionState
+  Wakeful/             The WinForms tray app
+    Program.cs           Entry point, single-instance check
+    TrayApp.cs           NotifyIcon, menu, applying settings
+    SettingsForm.cs      Settings dialog
+    AboutForm.cs         About dialog
+    SingleInstance.cs    Named mutex and named pipe
+    StartupRegistration.cs  HKCU Run key
+    TrayIcons.cs         Icon variants and taskbar theme detection
+    Assets/              .ico files
+tests/
+  Wakeful.Core.Tests/  xUnit tests
+docs/                  Architecture notes, release steps, images
+tools/                 Icon generator
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit together and
+[docs/RELEASING.md](docs/RELEASING.md) for how releases are made.
+
+## Contributing
+
+Issues and pull requests are welcome. Please run `dotnet test` before you open a pull request,
+and use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages,
+such as `feat: …`, `fix: …` or `docs: …`.
+
+## License
+
+[MIT](LICENSE) © 2026 Wakeful contributors.
