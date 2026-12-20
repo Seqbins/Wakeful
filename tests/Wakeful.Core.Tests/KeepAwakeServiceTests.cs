@@ -20,7 +20,37 @@ public sealed class KeepAwakeServiceTests
 
         public List<uint> PressTimes { get; } = [];
 
-        public uint GetLastInputTick() => LastInput;
+        /// <summary>
+        /// When true, Windows records a press only after SendInput returns: the read straight
+        /// after the press still sees the old time, the next check sees the new one.
+        /// </summary>
+        public bool StampLate { get; set; }
+
+        private uint? _lateStamp;
+        private bool _lateStampSkipped;
+
+        public uint GetLastInputTick()
+        {
+            if (_lateStamp is uint stamp)
+            {
+                if (_lateStampSkipped)
+                {
+                    // Windows keeps the newest input time: a later user input wins.
+                    if ((int)unchecked(stamp - LastInput) > 0)
+                    {
+                        LastInput = stamp;
+                    }
+
+                    _lateStamp = null;
+                }
+                else
+                {
+                    _lateStampSkipped = true;
+                }
+            }
+
+            return LastInput;
+        }
 
         public uint GetTickCount() => Now;
 
@@ -35,7 +65,15 @@ public sealed class KeepAwakeServiceTests
                 PressTimes.Add(Now);
             }
 
-            LastInput = Now + 15; // Windows stamps the injected event a moment later
+            if (StampLate)
+            {
+                _lateStamp = Now + 15;
+                _lateStampSkipped = false;
+            }
+            else
+            {
+                LastInput = Now + 15; // Windows stamps the injected event a moment later
+            }
 
             if (FailKeyPress)
             {
@@ -337,5 +375,49 @@ public sealed class KeepAwakeServiceTests
 
         Assert.Equal(TimeSpan.FromSeconds(25), options.IdleThreshold);
         Assert.True(options.OnlyWhenIdle);
+    }
+
+    /// <summary>
+    /// Regression: with a 1 s interval, every user input lands within 1 s of Wakeful's last
+    /// press, and was mistaken for that press, so presses never paused once they had started.
+    /// </summary>
+    [Theory]
+    [InlineData(false, 300)]
+    [InlineData(false, 50)]
+    [InlineData(true, 300)]
+    public void Only_when_idle_notices_the_user_right_after_a_press(bool stampLate, int msAfterPress)
+    {
+        var native = new FakeNative { StampLate = stampLate };
+        var start = native.Now;
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 1, idleSeconds: 3));
+        service.Start();
+
+        // Away for 10 s (presses from 3 s on), then the user moves the mouse shortly after
+        // every press, from 10 s to 30 s.
+        RunSeconds(service, native, 30, s =>
+        {
+            if (s is > 10 and <= 30)
+            {
+                native.LastInput = native.Now - 1000 + (uint)msAfterPress;
+            }
+        });
+
+        var pressesAfterReturn = native.PressTimes.Count(t => (t - start) / 1000 > 10);
+        Assert.Equal(0, pressesAfterReturn);
+        Assert.True(service.IsWaitingForIdle);
+        Assert.Equal(8, native.PressTimes.Count); // 3 s to 10 s while away
+    }
+
+    [Fact]
+    public void Only_when_idle_recognises_its_own_press_when_windows_records_it_late()
+    {
+        var native = new FakeNative { StampLate = true };
+        var start = native.Now;
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 30, idleSeconds: 20));
+        service.Start();
+
+        RunSeconds(service, native, 120);
+
+        Assert.Equal([20u, 50u, 80u, 110u], native.PressTimes.Select(t => (t - start) / 1000));
     }
 }

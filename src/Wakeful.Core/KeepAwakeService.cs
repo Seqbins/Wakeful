@@ -58,7 +58,8 @@ public sealed class KeepAwakeService : IDisposable
     // "Only when idle" bookkeeping, all on the GetTickCount clock (ms, wraps every 49.7 days).
     private uint _lastObservedInput;
     private uint _lastUserInput;
-    private uint? _lastOwnPress;
+    private uint? _lastOwnPress;      // GetTickCount when Wakeful last pressed
+    private uint? _ownPressStamp;     // the last-input time that press produced, once known
 
     public KeepAwakeService(IKeepAwakeNative native, KeepAwakeOptions options, SynchronizationContext? context = null)
     {
@@ -95,8 +96,11 @@ public sealed class KeepAwakeService : IDisposable
     /// <summary>How often the timer checks for idleness when presses only happen while the user is away.</summary>
     internal static TimeSpan IdleCheckPeriod { get; set; } = TimeSpan.FromSeconds(1);
 
-    /// <summary>Input seen this soon after one of Wakeful's own presses is taken to be that press.</summary>
-    internal const uint OwnInputWindowMs = 1000;
+    /// <summary>
+    /// Only used when Windows had not yet recorded Wakeful's press by the time SendInput
+    /// returned: newer input this soon after the press is taken to be the press.
+    /// </summary>
+    internal const uint OwnInputFallbackWindowMs = 100;
 
     public void Start() => SetActive(true);
 
@@ -238,12 +242,22 @@ public sealed class KeepAwakeService : IDisposable
 
         if (lastInput != _lastObservedInput)
         {
-            var isOwnPress = _lastOwnPress is uint own && unchecked(lastInput - own) <= OwnInputWindowMs;
-            if (!isOwnPress)
+            // Normally the press's exact input time is known (read right after sending), so
+            // anything else is the user. A time window is only the fallback, and it must stay
+            // short: with a 1 s interval, all of the user's input falls within 1 s of a press.
+            var isOwnPress = _ownPressStamp is uint stamp
+                ? lastInput == stamp
+                : _lastOwnPress is uint own && unchecked(lastInput - own) <= OwnInputFallbackWindowMs;
+            if (isOwnPress)
+            {
+                _ownPressStamp = lastInput;
+            }
+            else
             {
                 // The user did something: wait for a fresh idle period before pressing again.
                 _lastUserInput = lastInput;
                 _lastOwnPress = null;
+                _ownPressStamp = null;
             }
 
             _lastObservedInput = lastInput;
@@ -262,8 +276,17 @@ public sealed class KeepAwakeService : IDisposable
             {
                 // Recorded before sending so the press is recognised even if sending throws part-way.
                 _lastOwnPress = now;
+                _ownPressStamp = null;
                 _native.SendKeyPress(Options.Key);
                 RecordPulse();
+
+                var afterPress = _native.GetLastInputTick();
+                if (afterPress != lastInput)
+                {
+                    // Windows has recorded the press: remember its exact time.
+                    _ownPressStamp = afterPress;
+                    _lastObservedInput = afterPress;
+                }
             }
         }
 
@@ -302,6 +325,7 @@ public sealed class KeepAwakeService : IDisposable
             // Whatever happened before Wakeful became active counts as the user's last input.
             _lastObservedInput = _lastUserInput = _native.GetLastInputTick();
             _lastOwnPress = null;
+            _ownPressStamp = null;
             IsWaitingForIdle = true;
             period = IdleCheckPeriod < Options.Interval ? IdleCheckPeriod : Options.Interval;
         }
