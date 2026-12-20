@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using Wakeful.Core;
 
@@ -37,6 +38,27 @@ internal sealed class SettingsForm : Form
     private bool _saved;
     private bool _closeWithoutPrompt;
 
+    /// <summary>Asks whether to discard changes; true discards. Replaced in tests.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal Func<IWin32Window, bool> ConfirmDiscard { get; set; } = owner =>
+        MessageBox.Show(
+            owner,
+            "You have changed some settings. Discard your changes?",
+            "Wakeful Settings",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
+    internal Button SaveButtonForTests => _ok;
+
+    internal Button CancelButtonForTests => _cancel;
+
+    internal NumericUpDown IntervalBoxForTests => _interval;
+
+    internal NumericUpDown IdleBoxForTests => _idle;
+
+    internal CheckBox OnlyWhenIdleForTests => _onlyWhenIdle;
+
     public SettingsForm(AppSettings current, string settingsPath, Func<AppSettings, string?> save)
     {
         _save = save;
@@ -52,7 +74,7 @@ internal sealed class SettingsForm : Form
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(12);
         Font = SystemFonts.MessageBoxFont ?? Font;
-        Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? Application.ExecutablePath);
+        Icon = TrayIcons.WindowIcon();
         AcceptButton = _ok;
         CancelButton = _cancel; // Esc clicks Cancel
         KeyPreview = true;
@@ -96,14 +118,7 @@ internal sealed class SettingsForm : Form
             return;
         }
 
-        var answer = MessageBox.Show(
-            this,
-            "You have changed some settings. Discard your changes?",
-            "Wakeful Settings",
-            MessageBoxButtons.YesNo,
-            MessageBoxIcon.Warning,
-            MessageBoxDefaultButton.Button2);
-        if (answer != DialogResult.Yes)
+        if (!ConfirmDiscard(this))
         {
             e.Cancel = true; // keep editing
         }
@@ -498,7 +513,9 @@ internal sealed class SettingsForm : Form
 
         protected override void ValidateEditText()
         {
-            if (UserEdit)
+            // NumericUpDown's own constructor sets Text = "0", which lands here before this
+            // class's constructor has run, so _parse can still be null.
+            if (UserEdit && _parse is not null)
             {
                 _problem = _parse(Text, out _, out var error)
                     ? null
