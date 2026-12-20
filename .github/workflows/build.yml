@@ -61,13 +61,18 @@ jobs:
           -p:Version=${{ steps.version.outputs.version }}
           --output artifacts/publish
 
-      # Runs the real exe: tray start-up, the keep-awake timer, argument forwarding to the
-      # running instance, a mode switch, and a clean exit through --exit-after.
+      # Runs the real exe: tray start-up, the keep-awake timer with "only when idle", argument
+      # forwarding to the running instance, a mode switch, and a clean exit through --exit-after.
       - name: Smoke test the exe
         shell: pwsh
         timeout-minutes: 5
         run: |
           $exe = (Resolve-Path artifacts/publish/Wakeful.exe).Path
+
+          # Turn on "only when idle" so the GetLastInputInfo path runs too.
+          $settingsDir = Join-Path $env:APPDATA 'Wakeful'
+          New-Item -ItemType Directory -Force $settingsDir | Out-Null
+          '{ "onlyWhenIdle": true, "idleSeconds": 1 }' | Set-Content (Join-Path $settingsDir 'settings.json')
           $first = Start-Process $exe -ArgumentList '2', '--exit-after', '1' -PassThru
           $null = $first.Handle  # keeps the exit code readable after the process ends
           Start-Sleep -Seconds 8
@@ -86,14 +91,22 @@ jobs:
             throw "Wakeful did not exit after --exit-after 1"
           }
           if ($first.ExitCode -ne 0) { throw "Wakeful exited with code $($first.ExitCode)" }
+          if (Test-Path (Join-Path $settingsDir 'settings.json.bad')) { throw "The settings file was rejected" }
           "Smoke test passed."
 
-      - name: Name the exe
+      # Released as plain Wakeful.exe so an update is a drop-in replacement. The version lives
+      # in the exe itself (About, and Properties > Details), so check it got there.
+      - name: Check the version and stage the exe
         shell: pwsh
         run: |
-          $name = "Wakeful-${{ steps.version.outputs.version }}-win-x64.exe"
+          $version = "${{ steps.version.outputs.version }}"
+          $info = (Get-Item artifacts/publish/Wakeful.exe).VersionInfo
+          "Product version: $($info.ProductVersion)"
+          if (-not $info.ProductVersion.StartsWith($version)) {
+            throw "Wakeful.exe reports version '$($info.ProductVersion)', expected '$version'"
+          }
           New-Item -ItemType Directory -Force artifacts/dist | Out-Null
-          Copy-Item artifacts/publish/Wakeful.exe "artifacts/dist/$name"
+          Copy-Item artifacts/publish/Wakeful.exe artifacts/dist/Wakeful.exe
           Get-ChildItem artifacts/dist
 
       - uses: actions/upload-artifact@v7
