@@ -50,7 +50,7 @@ jobs:
         run: dotnet build --configuration Release --no-restore -p:Version=${{ steps.version.outputs.version }}
 
       - name: Test
-        run: dotnet test --configuration Release --no-build --logger "trx;LogFileName=test-results.trx" --results-directory artifacts/test-results
+        run: dotnet test --configuration Release --no-build --logger trx --results-directory artifacts/test-results
 
       - name: Publish single-file exe
         run: >
