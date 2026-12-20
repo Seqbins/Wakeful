@@ -5,37 +5,25 @@ namespace Wakeful.Core;
 /// <summary>Validation rules shared by the settings dialog, the settings file and the command line.</summary>
 public static class SettingsValidator
 {
+    public static string IntervalRangeMessage { get; } =
+        $"The interval must be between {AppSettings.MinIntervalSeconds} and {AppSettings.MaxIntervalSeconds} seconds.";
+
+    public static string IdleRangeMessage { get; } =
+        $"The idle time must be between {AppSettings.MinIdleSeconds} and {AppSettings.MaxIdleSeconds} seconds.";
+
     public static bool IsValidInterval(int seconds) =>
         seconds is >= AppSettings.MinIntervalSeconds and <= AppSettings.MaxIntervalSeconds;
 
+    public static bool IsValidIdleSeconds(int seconds) =>
+        seconds is >= AppSettings.MinIdleSeconds and <= AppSettings.MaxIdleSeconds;
+
     /// <summary>Parses an interval typed by the user, e.g. "59".</summary>
-    public static bool TryParseInterval(string? text, out int seconds, out string? error)
-    {
-        seconds = 0;
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            error = "Enter an interval in seconds.";
-            return false;
-        }
+    public static bool TryParseInterval(string? text, out int seconds, out string? error) =>
+        TryParseSeconds(text, IsValidInterval, IntervalRangeMessage, "an interval", out seconds, out error);
 
-        if (!int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out seconds))
-        {
-            error = $"\"{text.Trim()}\" is not a whole number of seconds.";
-            return false;
-        }
-
-        if (!IsValidInterval(seconds))
-        {
-            error = IntervalRangeMessage;
-            return false;
-        }
-
-        error = null;
-        return true;
-    }
-
-    public static string IntervalRangeMessage { get; } =
-        $"The interval must be between {AppSettings.MinIntervalSeconds} and {AppSettings.MaxIntervalSeconds} seconds.";
+    /// <summary>Parses an idle time typed by the user, e.g. "20".</summary>
+    public static bool TryParseIdleSeconds(string? text, out int seconds, out string? error) =>
+        TryParseSeconds(text, IsValidIdleSeconds, IdleRangeMessage, "an idle time", out seconds, out error);
 
     /// <summary>Returns every problem with <paramref name="settings"/>; empty when it is valid.</summary>
     public static IReadOnlyList<string> Validate(AppSettings settings)
@@ -56,6 +44,11 @@ public static class SettingsValidator
         if (!Enum.IsDefined(settings.Mode))
         {
             errors.Add($"Unknown mode \"{settings.Mode}\".");
+        }
+
+        if (!IsValidIdleSeconds(settings.IdleSeconds))
+        {
+            errors.Add(IdleRangeMessage);
         }
 
         return errors;
@@ -82,6 +75,49 @@ public static class SettingsValidator
             result.Mode = KeepAwakeMode.KeyPress;
         }
 
+        if (!IsValidIdleSeconds(result.IdleSeconds))
+        {
+            result.IdleSeconds = AppSettings.DefaultIdleSeconds;
+        }
+
         return result;
+    }
+
+    /// <summary>
+    /// The longest time Windows can go without seeing input while Wakeful is active in key-press
+    /// mode: the interval, or with "only when idle" the larger of the idle time and the interval.
+    /// </summary>
+    public static int MaxSecondsWithoutInput(AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return settings.OnlyWhenIdle
+            ? Math.Max(settings.IdleSeconds, settings.IntervalSeconds)
+            : settings.IntervalSeconds;
+    }
+
+    private static bool TryParseSeconds(
+        string? text, Func<int, bool> isValid, string rangeMessage, string what, out int seconds, out string? error)
+    {
+        seconds = 0;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            error = $"Enter {what} in seconds.";
+            return false;
+        }
+
+        if (!int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out seconds))
+        {
+            error = $"\"{text.Trim()}\" is not a whole number of seconds.";
+            return false;
+        }
+
+        if (!isValid(seconds))
+        {
+            error = rangeMessage;
+            return false;
+        }
+
+        error = null;
+        return true;
     }
 }

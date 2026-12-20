@@ -41,6 +41,8 @@ public sealed class SettingsStoreTests : IDisposable
             IntervalSeconds = 120,
             Key = "ScrollLock",
             Mode = KeepAwakeMode.ExecutionState,
+            OnlyWhenIdle = true,
+            IdleSeconds = 45,
             StartWithWindows = true,
             StartInactive = true,
         };
@@ -91,11 +93,12 @@ public sealed class SettingsStoreTests : IDisposable
     public void Load_replaces_out_of_range_values_with_defaults()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, """{ "intervalSeconds": 99999, "key": "NotAKey", "startInactive": true }""");
+        File.WriteAllText(FilePath, """{ "intervalSeconds": 99999, "key": "NotAKey", "idleSeconds": 0, "startInactive": true }""");
 
         var settings = new SettingsStore(FilePath).Load();
 
         Assert.Equal(AppSettings.DefaultIntervalSeconds, settings.IntervalSeconds);
+        Assert.Equal(AppSettings.DefaultIdleSeconds, settings.IdleSeconds);
         Assert.Equal(AppSettings.DefaultKey, settings.Key);
         Assert.True(settings.StartInactive);
     }
@@ -117,6 +120,30 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(10, settings.IntervalSeconds);
         Assert.Equal(KeepAwakeMode.ExecutionState, settings.Mode);
         Assert.Equal("F15", settings.Key);
+        Assert.False(settings.OnlyWhenIdle);
+        Assert.Equal(AppSettings.DefaultIdleSeconds, settings.IdleSeconds);
+    }
+
+    [Fact]
+    public void A_settings_file_from_version_0_1_loads_with_the_new_options_off()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, """
+            {
+              "intervalSeconds": 30,
+              "key": "Shift",
+              "mode": "KeyPress",
+              "startWithWindows": true,
+              "startInactive": true
+            }
+            """);
+
+        var settings = new SettingsStore(FilePath).Load();
+
+        Assert.Equal(30, settings.IntervalSeconds);
+        Assert.Equal("Shift", settings.Key);
+        Assert.False(settings.OnlyWhenIdle);
+        Assert.Equal(20, settings.IdleSeconds);
     }
 
     [Theory]

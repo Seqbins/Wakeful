@@ -47,10 +47,32 @@ public sealed class IntervalValidationTests
     [Fact]
     public void Validate_reports_each_problem()
     {
-        var errors = SettingsValidator.Validate(new AppSettings { IntervalSeconds = 0, Key = "nope", Mode = (KeepAwakeMode)42 });
+        var errors = SettingsValidator.Validate(new AppSettings { IntervalSeconds = 0, Key = "nope", Mode = (KeepAwakeMode)42, IdleSeconds = 0 });
 
-        Assert.Equal(3, errors.Count);
+        Assert.Equal(4, errors.Count);
     }
+
+    [Theory]
+    [InlineData("1", true)]
+    [InlineData("20", true)]
+    [InlineData("3600", true)]
+    [InlineData("0", false)]
+    [InlineData("3601", false)]
+    [InlineData("", false)]
+    [InlineData("soon", false)]
+    public void TryParseIdleSeconds_checks_the_range(string text, bool valid)
+    {
+        Assert.Equal(valid, SettingsValidator.TryParseIdleSeconds(text, out _, out var error));
+        Assert.Equal(valid, error is null);
+    }
+
+    [Theory]
+    [InlineData(false, 20, 30, 30)]
+    [InlineData(true, 20, 30, 30)]
+    [InlineData(true, 45, 30, 45)]
+    public void MaxSecondsWithoutInput_is_the_larger_of_idle_time_and_interval(bool onlyWhenIdle, int idle, int interval, int expected) =>
+        Assert.Equal(expected, SettingsValidator.MaxSecondsWithoutInput(
+            new AppSettings { OnlyWhenIdle = onlyWhenIdle, IdleSeconds = idle, IntervalSeconds = interval }));
 
     [Fact]
     public void Validate_accepts_the_defaults() =>

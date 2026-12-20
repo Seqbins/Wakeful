@@ -12,12 +12,30 @@ public sealed class KeepAwakeServiceTests
 
         public bool FailKeyPress { get; set; }
 
+        /// <summary>The fake GetTickCount clock.</summary>
+        public uint Now { get; set; } = 1_000;
+
+        /// <summary>The fake GetLastInputInfo value; a simulated press updates it like Windows does.</summary>
+        public uint LastInput { get; set; } = 1_000;
+
+        public List<uint> PressTimes { get; } = [];
+
+        public uint GetLastInputTick() => LastInput;
+
+        public uint GetTickCount() => Now;
+
+        /// <summary>The user touches the mouse or keyboard right now.</summary>
+        public void UserInput() => LastInput = Now;
+
         public void SendKeyPress(VirtualKey key)
         {
             lock (_gate)
             {
                 Calls.Add("key:" + key.Name);
+                PressTimes.Add(Now);
             }
+
+            LastInput = Now + 15; // Windows stamps the injected event a moment later
 
             if (FailKeyPress)
             {
@@ -198,5 +216,126 @@ public sealed class KeepAwakeServiceTests
         Assert.Equal(TimeSpan.FromSeconds(30), options.Interval);
         Assert.Equal("F20", options.Key.Name);
         Assert.Equal(KeepAwakeMode.ExecutionState, options.Mode);
+    }
+
+    private static KeepAwakeOptions IdleOptions(int intervalSeconds, int idleSeconds) =>
+        new(TimeSpan.FromSeconds(intervalSeconds), KeyCatalog.Default, KeepAwakeMode.KeyPress, TimeSpan.FromSeconds(idleSeconds));
+
+    /// <summary>Advances the fake clock one second at a time, running the idle check each second.</summary>
+    private static void RunSeconds(KeepAwakeService service, FakeNative native, int seconds, Action<int>? eachSecond = null)
+    {
+        for (var i = 1; i <= seconds; i++)
+        {
+            native.Now = unchecked(native.Now + 1000);
+            eachSecond?.Invoke(i);
+            service.Pulse(service.CurrentGeneration);
+        }
+    }
+
+    [Fact]
+    public void Only_when_idle_never_presses_while_the_user_is_active()
+    {
+        var native = new FakeNative();
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 30, idleSeconds: 20));
+        service.Start();
+
+        // The user does something every 5 seconds for 10 minutes.
+        RunSeconds(service, native, 600, s => { if (s % 5 == 0) native.UserInput(); });
+
+        Assert.Empty(native.PressTimes);
+        Assert.True(service.IsWaitingForIdle);
+    }
+
+    [Fact]
+    public void Only_when_idle_starts_after_the_idle_time_then_presses_every_interval()
+    {
+        var native = new FakeNative();
+        var start = native.Now;
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 30, idleSeconds: 20));
+        service.Start();
+
+        RunSeconds(service, native, 120);
+
+        // First press once the user has been away 20 s, then every 30 s: Wakeful's own presses
+        // must not be mistaken for the user coming back.
+        Assert.Equal([20u, 50u, 80u, 110u], native.PressTimes.Select(t => (t - start) / 1000));
+        Assert.False(service.IsWaitingForIdle);
+    }
+
+    [Fact]
+    public void Only_when_idle_pauses_when_the_user_returns_and_resumes_after_a_new_idle_period()
+    {
+        var native = new FakeNative();
+        var start = native.Now;
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 30, idleSeconds: 20));
+        service.Start();
+
+        // Away until 60 s (presses at 20 and 50), back from 60 s to 90 s, then away again.
+        RunSeconds(service, native, 150, s => { if (s is >= 60 and <= 90) native.UserInput(); });
+
+        Assert.Equal([20u, 50u, 110u, 140u], native.PressTimes.Select(t => (t - start) / 1000));
+    }
+
+    [Fact]
+    public void Only_when_idle_with_an_idle_time_longer_than_the_interval()
+    {
+        var native = new FakeNative();
+        var start = native.Now;
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 10, idleSeconds: 45));
+        service.Start();
+
+        RunSeconds(service, native, 80);
+
+        Assert.Equal([45u, 55u, 65u, 75u], native.PressTimes.Select(t => (t - start) / 1000));
+    }
+
+    [Fact]
+    public void Only_when_idle_survives_the_tick_counter_wrapping_around()
+    {
+        var native = new FakeNative { Now = uint.MaxValue - 25_000, LastInput = uint.MaxValue - 25_000 };
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 30, idleSeconds: 20));
+        service.Start();
+
+        RunSeconds(service, native, 90);
+
+        Assert.Equal(3, native.PressTimes.Count); // at 20, 50 and 80 s, across the wrap at ~25 s
+    }
+
+    [Fact]
+    public void Only_when_idle_raises_StateChanged_when_waiting_flips()
+    {
+        var native = new FakeNative();
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 30, idleSeconds: 5));
+        service.Start();
+        var changes = 0;
+        service.StateChanged += (_, _) => changes++;
+
+        RunSeconds(service, native, 10);          // becomes idle: waiting -> pressing
+        RunSeconds(service, native, 1, _ => native.UserInput()); // user back: pressing -> waiting
+
+        Assert.Equal(2, changes);
+        Assert.True(service.IsWaitingForIdle);
+    }
+
+    [Fact]
+    public void Only_when_idle_is_ignored_in_execution_state_mode()
+    {
+        var options = KeepAwakeOptions.FromSettings(new AppSettings
+        {
+            Mode = KeepAwakeMode.ExecutionState,
+            OnlyWhenIdle = true,
+        });
+
+        Assert.Null(options.IdleThreshold);
+        Assert.False(options.OnlyWhenIdle);
+    }
+
+    [Fact]
+    public void Only_when_idle_comes_from_settings()
+    {
+        var options = KeepAwakeOptions.FromSettings(new AppSettings { OnlyWhenIdle = true, IdleSeconds = 25 });
+
+        Assert.Equal(TimeSpan.FromSeconds(25), options.IdleThreshold);
+        Assert.True(options.OnlyWhenIdle);
     }
 }

@@ -14,6 +14,15 @@ public interface IKeepAwakeNative
     /// <summary>Asks Windows to keep the system and display on (true) or clears that request (false).</summary>
     /// <exception cref="Win32Exception">The call failed.</exception>
     void SetKeepAwake(bool keepAwake);
+
+    /// <summary>
+    /// Tick count (ms since boot, wrapping) of the last input event Windows saw, real or simulated
+    /// (<c>GetLastInputInfo</c>).
+    /// </summary>
+    uint GetLastInputTick();
+
+    /// <summary>The current tick count on the same clock as <see cref="GetLastInputTick"/>.</summary>
+    uint GetTickCount();
 }
 
 /// <summary>One key event of a simulated key press.</summary>
@@ -100,6 +109,23 @@ public sealed partial class WindowsKeepAwakeNative : IKeepAwakeNative
         }
     }
 
+    public uint GetLastInputTick()
+    {
+        var info = new LastInputInfo { Size = (uint)Marshal.SizeOf<LastInputInfo>() };
+        if (!GetLastInputInfo(ref info))
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError(), "GetLastInputInfo failed.");
+        }
+
+        return info.Time;
+    }
+
+    public uint GetTickCount() => unchecked((uint)Environment.TickCount);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetLastInputInfo(ref LastInputInfo plii);
+
     [LibraryImport("user32.dll", SetLastError = true)]
     private static partial uint SendInput(uint cInputs, [In] Input[] pInputs, int cbSize);
 
@@ -108,6 +134,13 @@ public sealed partial class WindowsKeepAwakeNative : IKeepAwakeNative
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     private static partial ExecutionState SetThreadExecutionState(ExecutionState esFlags);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LastInputInfo
+    {
+        public uint Size;
+        public uint Time;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Input
