@@ -20,13 +20,13 @@ internal sealed class AboutForm : Form
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(16);
         Font = SystemFonts.MessageBoxFont ?? Font;
-        Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? Application.ExecutablePath);
+        Icon = TrayIcons.WindowIcon();
 
         var layout = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
 
         var logo = new PictureBox
         {
-            Image = Icon?.ToBitmap(),
+            Image = TrayIcons.WindowImage(64),
             SizeMode = PictureBoxSizeMode.Zoom,
             Size = new Size(48, 48),
             Margin = new Padding(0, 0, 16, 0),
