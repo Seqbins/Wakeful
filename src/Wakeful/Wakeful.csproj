@@ -43,4 +43,8 @@
     <ProjectReference Include="..\Wakeful.Core\Wakeful.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Wakeful.Tests" />
+  </ItemGroup>
+
 </Project>
