@@ -4,12 +4,12 @@ Wakeful has two projects. `Wakeful.Core` holds everything that can be tested wit
 `Wakeful` is a thin WinForms shell around it.
 
 ```text
-Wakeful  (WinForms, net8.0-windows)
+Wakeful  (WinForms, net10.0-windows)
   Program ──▶ SingleInstance ──▶ TrayApp ◀──▶ SettingsForm / AboutForm
                   ▲                 │
   second launch ──┘ named pipe      │ uses
                                     ▼
-Wakeful.Core  (net8.0, no UI, unit tested)
+Wakeful.Core  (net10.0, no UI, unit tested)
   CommandLineParser · SettingsStore · SettingsValidator · KeyCatalog
   KeepAwakeService ──▶ IKeepAwakeNative ──▶ SendInput / SetThreadExecutionState
 ```
@@ -23,13 +23,14 @@ Wakeful.Core  (net8.0, no UI, unit tested)
 | `KeyCatalog` | Maps names to virtual-key codes (`F15` ↔ `0x7E`), lists the safe keys, and refuses keys with side effects (Win, Sleep, media and volume keys, mouse buttons). |
 | `SettingsStore` | Reads and writes JSON at `%APPDATA%\Wakeful\settings.json`. It writes atomically through a temporary file and survives a corrupt file. |
 | `CommandLineParser` | Turns `args` into `CommandLineOptions`, which are session-only overrides. |
-| `KeepAwakeService` | Owns the timer. In key mode each tick sends a key press. In STES mode it sets the execution state on start, renews it each tick and clears it on stop or dispose. |
+| `KeepAwakeService` | Owns the timer. In key mode each tick sends a key press. With "only when idle" it ticks every second instead, and presses only after the user has been idle for the set time, then every interval; it tells its own presses apart from the user's input by remembering when it pressed. In STES mode it sets the execution state on start, renews it each tick and clears it on stop or dispose. |
 | `WindowsKeepAwakeNative` | The P/Invoke layer behind `IKeepAwakeNative`. Tests replace it with a fake. |
 | `TrayApp` | An `ApplicationContext` that owns the `NotifyIcon` and menu, merges saved settings with overrides, and applies changes at once. |
 | `SettingsForm` | The dialog. It is built in code with auto-sizing layout panels, so it scales with DPI. |
 | `SingleInstance` | Holds a `Local\` named mutex. The first instance listens on a per-user named pipe (`PipeOptions.CurrentUserOnly`). Later instances send their `args` as a JSON array and exit. |
 | `StartupRegistration` | Manages the `HKCU\…\Run` value. On launch it rewrites the value if the exe has moved. |
 | `TrayIcons` | Loads the embedded `.ico` variant that matches the state and the taskbar theme (`SystemUsesLightTheme`). |
+| `Theme` | The few text and link colours Wakeful sets itself, in light and dark variants. Windows follow the app theme (`AppsUseLightTheme`) through `Application.SetColorMode(System)`, which is called again on every theme change so the palette stays in step. |
 
 ## Threading
 

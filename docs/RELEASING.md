@@ -5,8 +5,10 @@ restores, builds, runs the tests, publishes the single-file `win-x64` exe and up
 as a workflow artifact.
 
 When a tag that starts with `v` is pushed, a second job creates a GitHub release for the tag. It
-attaches `Wakeful-<version>-win-x64.exe`, with release notes generated from the commit
-history. GitHub shows the SHA-256 digest of each release file on the release page, so no
+attaches `Wakeful.exe`, with release notes generated from the commit history. The file name
+has no version in it, so updating means replacing one file, and
+`https://github.com/Seqbins/Wakeful/releases/latest/download/Wakeful.exe` always points to the
+newest release. The workflow checks that the exe's own version matches the tag. GitHub shows the SHA-256 digest of each release file on the release page, so no
 separate checksum file is published. The version is taken from the tag, so `v1.2.3` becomes
 `1.2.3`. A tag with a hyphen, such as `v1.3.0-beta.1`, is marked as a pre-release.
 

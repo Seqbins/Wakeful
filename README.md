@@ -35,9 +35,11 @@ from Caffeine.
 
 - **Tray-only app.** It has no main window. Double-click the icon to switch between Active and Inactive. It starts Active.
 - **A key press every *N* seconds.** While active, it sends one simulated key press (key down and key up) through the Win32 `SendInput` API. The default is **F15** every **59 s**.
+- **Only when you're away (optional).** Wakeful can hold off while you use the mouse or keyboard and start pressing once you've been idle for a set time, so nothing reaches your game or app while you're at the PC.
 - **No-input mode.** You can use `SetThreadExecutionState` instead and send no input at all.
 - **Safe key choices.** The dropdown offers F13–F24, Shift and Scroll Lock, or you can capture any key. Keys with side effects are refused: Windows, Sleep, media and volume keys, and mouse buttons. Lock keys such as Scroll Lock are pressed twice, so their on/off state ends where it started.
 - **Icons for both taskbar themes.** A full, steaming cup means Active and an empty cup means Inactive. Light and dark variants follow your taskbar theme as it changes.
+- **Light and dark windows.** The Settings and About windows follow your Windows app theme (dark mode needs Windows 11).
 - **Changes apply at once.** Settings are saved to `%APPDATA%\Wakeful\settings.json` and take effect without a restart.
 - **Start with Windows.** One click in the tray menu turns it on or off. It uses your per-user `Run` key, so you don't need admin rights.
 - **Command line.** You can set the interval, key and mode, start inactive, or exit after a set time.
@@ -47,14 +49,20 @@ from Caffeine.
 
 ## Install
 
-1. Download `Wakeful-<version>-win-x64.exe` from the
-   [latest release](https://github.com/Seqbins/Wakeful/releases/latest).
+1. Download **[Wakeful.exe](https://github.com/Seqbins/Wakeful/releases/latest/download/Wakeful.exe)**.
+   This link always gets the newest version. Older versions are on the
+   [releases page](https://github.com/Seqbins/Wakeful/releases).
 2. Optional: compare its hash with the SHA-256 digest GitHub shows next to the file on the
    release page:
    ```powershell
-   Get-FileHash .\Wakeful-*-win-x64.exe -Algorithm SHA256
+   Get-FileHash .\Wakeful.exe -Algorithm SHA256
    ```
 3. Put the exe anywhere you like, such as `%LOCALAPPDATA%\Programs\Wakeful\`, and run it.
+
+**To update**, right-click the cup and choose **Exit**, replace `Wakeful.exe` with the new one,
+and start it again. Windows locks the file while Wakeful is running. Your settings and
+**Start with Windows** carry over. To see which version you have, open **About**, or check the
+exe's **Properties → Details**.
 
 The exe isn't code-signed, so Windows SmartScreen may warn you the first time you run it.
 Choose **More info → Run anyway**, or build it yourself from source (see below).
@@ -68,7 +76,7 @@ To uninstall Wakeful, untick **Start with Windows**, exit the app, and delete th
 | --- | --- |
 | **Double-click** the tray cup | Switches between Active and Inactive. |
 | **Right-click** the tray cup | Opens the menu: **Active** ☑, **Settings…**, **Start with Windows** ☑, **About**, **Exit**. |
-| Hover over the cup | Shows the state, the key and interval, and the time left if `--exit-after` is set. |
+| Hover over the cup | Shows the state (including *paused while you use the PC*), the key and interval, and the time left if `--exit-after` is set. |
 
 ### Settings
 
@@ -77,18 +85,23 @@ To uninstall Wakeful, untick **Start with Windows**, exit the app, and delete th
 | Interval (seconds) | `59` | From 1 to 3600. Windows' shortest idle timeout is 1 minute, so a value under 60 is enough. |
 | Key to press | `F15` | F13–F24, Shift, Scroll Lock, or **Press a key to capture…** / **Capture…** to choose any other key. Wakeful warns you if the key might type into the app you are using. |
 | Mode | Simulate key press | Or *SetThreadExecutionState*. See [How it works](#how-it-works). |
+| Only press keys when I'm away | Off | Key-press mode only. No presses while you use the mouse or keyboard. Once you have been idle for the set time, Wakeful presses at once and then every interval. |
+| …after *N* seconds without input | `20` | From 1 to 3600. Windows then never sees more than the larger of this and the interval without input, so keep both below the timeout you want to beat. |
 | Start with Windows | Off | Adds `Wakeful` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. |
 | Start inactive | Off | Wakeful starts with the empty cup, so you turn it on when you need it. |
 
 Saving the settings applies them straight away. Wakeful checks your input first: it rejects
-an empty or out-of-range interval and any key it does not know or will not press. The file
-looks like this:
+an empty or out-of-range number and any key it does not know or will not press. **Cancel**,
+<kbd>Esc</kbd> and the window's close button discard your changes, and ask first if you changed
+anything. The file looks like this:
 
 ```json
 {
   "intervalSeconds": 59,
   "key": "F15",
   "mode": "KeyPress",
+  "onlyWhenIdle": false,
+  "idleSeconds": 20,
   "startWithWindows": false,
   "startInactive": false
 }
@@ -156,6 +169,11 @@ the chosen key. Windows treats this injected input like real typing, so it reset
   the UAC prompt and the lock screen. Wakeful shows a notification when Windows blocks a press.
 - ⚠️ Some games and remote-desktop tools may react to the injected key.
 
+**Only press keys when I'm away** avoids the key reaching your apps at all while you work. Each
+second, Wakeful reads the time of the last input from [`GetLastInputInfo`][lastinput]. That time
+also counts Wakeful's own presses, so Wakeful remembers when it pressed: newer input that isn't
+one of its presses is you. No keyboard hook is installed.
+
 ### 2. `SetThreadExecutionState` (no input)
 
 When Wakeful becomes active, it calls [`SetThreadExecutionState`][stes] with
@@ -181,11 +199,12 @@ an app to say "don't sleep right now", and it is what video players use.
 > unattended is still a good habit: press <kbd>Win</kbd>+<kbd>L</kbd>.
 
 [sendinput]: https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput
+[lastinput]: https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getlastinputinfo
 [stes]: https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate
 
 ## Build from source
 
-You need the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (or newer). Windows
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Windows
 is needed to *run* the app. The project builds and its tests pass on Linux and macOS too.
 
 ```powershell
@@ -195,7 +214,7 @@ dotnet build -c Release
 dotnet test -c Release
 ```
 
-To publish the single self-contained exe, which comes out at about 60 MB because it includes
+To publish the single self-contained exe, which comes out at about 50 MB because it includes
 the .NET runtime:
 
 ```powershell
@@ -208,10 +227,6 @@ To run it straight from source on Windows:
 ```powershell
 dotnet run --project src/Wakeful -- 30 --key F16
 ```
-
-.NET 8 reached end of support in November 2026. The self-contained exe carries its own
-runtime, so it still runs. Moving to .NET 10 means changing `net8.0` to `net10.0` in the
-project files.
 
 The icons are drawn by [`tools/make_icons.py`](tools/make_icons.py). To regenerate them, run
 `pip install pillow` and then `python tools/make_icons.py`.
@@ -236,6 +251,7 @@ src/
     SingleInstance.cs    Named mutex and named pipe
     StartupRegistration.cs  HKCU Run key
     TrayIcons.cs         Icon variants and taskbar theme detection
+    Theme.cs             Light/dark text and link colours
     Assets/              .ico files
 tests/
   Wakeful.Core.Tests/  xUnit tests
