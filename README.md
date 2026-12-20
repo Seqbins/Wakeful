@@ -27,8 +27,6 @@ It was inspired by [Caffeine](https://www.zhornsoftware.co.uk/caffeine/) from Zh
 Wakeful is a separate project written from scratch. It uses no code, icons or other assets
 from Caffeine.
 
-<!-- Screenshot placeholder: replace docs/images/screenshot.png with a real capture
-     of the tray menu and the Settings window. -->
 ![Wakeful tray menu and Settings window](docs/images/screenshot.png)
 
 ## Features
@@ -171,8 +169,9 @@ the chosen key. Windows treats this injected input like real typing, so it reset
 
 **Only press keys when I'm away** avoids the key reaching your apps at all while you work. Each
 second, Wakeful reads the time of the last input from [`GetLastInputInfo`][lastinput]. That time
-also counts Wakeful's own presses, so Wakeful remembers when it pressed: newer input that isn't
-one of its presses is you. No keyboard hook is installed.
+also counts Wakeful's own presses, so right after each press Wakeful reads the exact time
+Windows recorded for it. Any input with a different time is you, so moving the mouse, clicking
+or typing pauses the presses within about a second. No keyboard hook is installed.
 
 ### 2. `SetThreadExecutionState` (no input)
 
@@ -205,7 +204,8 @@ an app to say "don't sleep right now", and it is what video players use.
 ## Build from source
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Windows
-is needed to *run* the app. The project builds and its tests pass on Linux and macOS too.
+is needed to *run* the app. The project also builds on Linux and macOS, where the core tests
+run too; the UI tests, which open the real windows, run only on Windows.
 
 ```powershell
 git clone https://github.com/Seqbins/Wakeful.git
@@ -254,7 +254,8 @@ src/
     Theme.cs             Light/dark text and link colours
     Assets/              .ico files
 tests/
-  Wakeful.Core.Tests/  xUnit tests
+  Wakeful.Core.Tests/  xUnit tests for the core logic (any OS)
+  Wakeful.Tests/       xUnit tests that open the Settings and About windows (Windows only)
 docs/                  Architecture notes, release steps, images
 tools/                 Icon generator
 ```
