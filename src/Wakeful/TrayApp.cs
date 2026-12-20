@@ -118,7 +118,7 @@ internal sealed class TrayApp : ApplicationContext
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
 
-            _settingsForm?.Close();
+            _settingsForm?.CloseWithoutPrompt();
             _aboutForm?.Close();
             _notifyIcon.Visible = false;
         }
@@ -333,7 +333,17 @@ internal sealed class TrayApp : ApplicationContext
         // Switching between light and dark mode raises the General category.
         if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.VisualStyle)
         {
-            _ui.Post(_ => UpdateUi(), null);
+            _ui.Post(_ =>
+            {
+                // WinForms only swaps its light/dark palette inside SetColorMode, so ask again
+                // to follow a theme change made while Wakeful is running.
+                if (!_exiting)
+                {
+                    Application.SetColorMode(SystemColorMode.System);
+                }
+
+                UpdateUi();
+            }, null);
         }
     }
 
@@ -384,10 +394,24 @@ internal sealed class TrayApp : ApplicationContext
     {
         var options = _service.Options;
         var seconds = (int)options.Interval.TotalSeconds;
-        var how = options.Mode == KeepAwakeMode.KeyPress
-            ? $"presses {options.Key.DisplayName} every {seconds} s"
-            : $"execution state, renewed every {seconds} s";
-        return (_service.IsActive ? "Active" : "Inactive") + " (" + how + ")";
+        string how;
+        if (options.Mode == KeepAwakeMode.ExecutionState)
+        {
+            how = $"execution state, renewed every {seconds} s";
+        }
+        else if (options.IdleThreshold is { } idle)
+        {
+            how = $"{options.Key.DisplayName} every {seconds} s after {(int)idle.TotalSeconds} s idle";
+        }
+        else
+        {
+            how = $"presses {options.Key.DisplayName} every {seconds} s";
+        }
+
+        var state = !_service.IsActive ? "Inactive"
+            : _service.IsWaitingForIdle ? "Active, paused while you use the PC"
+            : "Active";
+        return $"{state}\n({how})";
     }
 
     private void ShowBalloon(string title, string text, ToolTipIcon icon)

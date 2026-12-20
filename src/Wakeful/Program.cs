@@ -10,6 +10,9 @@ internal static class Program
         // DPI awareness, visual styles and default font, from the project file.
         ApplicationConfiguration.Initialize();
 
+        // Light or dark windows to match the Windows app theme (dark needs Windows 11).
+        Application.SetColorMode(SystemColorMode.System);
+
         var parsed = CommandLineParser.Parse(args);
         if (!parsed.Success)
         {

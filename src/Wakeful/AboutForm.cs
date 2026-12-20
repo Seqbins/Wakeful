@@ -52,9 +52,11 @@ internal sealed class AboutForm : Form
 
         var site = new LinkLabel { Text = ProjectUrl, AutoSize = true };
         site.LinkClicked += (_, _) => Open(ProjectUrl);
+        Theme.StyleLink(site);
         layout.Controls.Add(site);
 
         var settings = new LinkLabel { Text = "Open settings folder", AutoSize = true, Margin = new Padding(3, 3, 3, 12) };
+        Theme.StyleLink(settings);
         settings.LinkClicked += (_, _) =>
         {
             var folder = Path.GetDirectoryName(settingsPath)!;

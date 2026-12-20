@@ -6,37 +6,36 @@ namespace Wakeful;
 /// <summary>
 /// The settings dialog. Built in code (no designer file) with auto-sizing layout panels so it
 /// scales cleanly at any DPI. Save validates, then hands the settings to the tray app, which saves
-/// and applies them at once.
+/// and applies them at once. Cancel, Esc and the close button discard changes, asking first if
+/// anything was changed.
 /// </summary>
 internal sealed class SettingsForm : Form
 {
     private readonly Func<AppSettings, string?> _save;
 
-    private readonly IntervalBox _interval = new()
-    {
-        Minimum = AppSettings.MinIntervalSeconds,
-        Maximum = AppSettings.MaxIntervalSeconds,
-        Width = 90,
-        TextAlign = HorizontalAlignment.Right,
-        Anchor = AnchorStyles.Left,
-    };
-
+    private readonly SecondsBox _interval = new(AppSettings.MinIntervalSeconds, AppSettings.MaxIntervalSeconds, SettingsValidator.TryParseInterval);
     private readonly RadioButton _modeKey = new() { Text = "&Simulate a key press (SendInput)", AutoSize = true };
     private readonly RadioButton _modeStes = new() { Text = "&Tell Windows to stay awake (SetThreadExecutionState, no input)", AutoSize = true };
     private readonly ComboBox _key = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180, Anchor = AnchorStyles.Left };
     private readonly Button _capture = new() { Text = "&Capture…", AutoSize = true, Anchor = AnchorStyles.Left };
-    private readonly Label _keyHint = new() { AutoSize = true, MaximumSize = new Size(420, 0), Padding = new Padding(0, 2, 0, 6) };
+    private readonly Label _keyHint = Hint();
+    private readonly CheckBox _onlyWhenIdle = new() { Text = "Only press keys when I'm &away, after", AutoSize = true, Anchor = AnchorStyles.Left };
+    private readonly SecondsBox _idle = new(AppSettings.MinIdleSeconds, AppSettings.MaxIdleSeconds, SettingsValidator.TryParseIdleSeconds);
+    private readonly Label _idleUnit = new() { Text = "seconds without input", AutoSize = true, Anchor = AnchorStyles.Left, Padding = new Padding(0, 4, 0, 0) };
+    private readonly Label _idleHint = Hint();
     private readonly CheckBox _startWithWindows = new() { Text = "Start with &Windows", AutoSize = true };
     private readonly CheckBox _startInactive = new() { Text = "Start &inactive", AutoSize = true };
     private readonly Button _ok = new() { Text = "Save", AutoSize = true, MinimumSize = new Size(80, 0) };
-    private readonly Button _cancel = new() { Text = "Cancel", AutoSize = true, MinimumSize = new Size(80, 0), DialogResult = DialogResult.Cancel };
+    private readonly Button _cancel = new() { Text = "Cancel", AutoSize = true, MinimumSize = new Size(80, 0) };
     private readonly ErrorProvider _errors = new() { BlinkStyle = ErrorBlinkStyle.NeverBlink };
 
     private readonly KeyItem _captureItem = KeyItem.CaptureCommand();
     private KeyItem? _customItem;
     private KeyItem? _lastKeyItem;
     private bool _capturing;
-    private string? _intervalProblem;
+    private string _initialState = string.Empty;
+    private bool _saved;
+    private bool _closeWithoutPrompt;
 
     public SettingsForm(AppSettings current, string settingsPath, Func<AppSettings, string?> save)
     {
@@ -55,18 +54,59 @@ internal sealed class SettingsForm : Form
         Font = SystemFonts.MessageBoxFont ?? Font;
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? Application.ExecutablePath);
         AcceptButton = _ok;
-        CancelButton = _cancel;
+        CancelButton = _cancel; // Esc clicks Cancel
         KeyPreview = true;
 
         BuildLayout(settingsPath);
         LoadValues(current);
+        _initialState = CurrentState();
 
-        _modeKey.CheckedChanged += (_, _) => UpdateKeyControls();
+        _modeKey.CheckedChanged += (_, _) => UpdateEnabledControls();
+        _onlyWhenIdle.CheckedChanged += (_, _) => UpdateEnabledControls();
+        _interval.ValueChanged += (_, _) => UpdateIdleHint();
+        _idle.ValueChanged += (_, _) => UpdateIdleHint();
         _key.SelectedIndexChanged += OnKeySelected;
         _capture.Click += (_, _) => BeginCapture();
         _ok.Click += (_, _) => OnSave();
-        _interval.OutOfRange += (_, message) =>
-            _intervalProblem = message + " The box has been reset to the nearest allowed value; check it and save again.";
+        _cancel.Click += (_, _) => Close();
+    }
+
+    /// <summary>Closes the window without asking about unsaved changes, e.g. when Wakeful exits.</summary>
+    public void CloseWithoutPrompt()
+    {
+        _closeWithoutPrompt = true;
+        Close();
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        if (e.Cancel || _saved || _closeWithoutPrompt || e.CloseReason != CloseReason.UserClosing)
+        {
+            return;
+        }
+
+        if (_capturing)
+        {
+            EndCapture(null);
+        }
+
+        if (CurrentState() == _initialState)
+        {
+            return;
+        }
+
+        var answer = MessageBox.Show(
+            this,
+            "You have changed some settings. Discard your changes?",
+            "Wakeful Settings",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2);
+        if (answer != DialogResult.Yes)
+        {
+            e.Cancel = true; // keep editing
+        }
     }
 
     /// <summary>Captures the next key while in capture mode. Runs before any control sees the key.</summary>
@@ -89,7 +129,7 @@ internal sealed class SettingsForm : Form
         if (rejection is not null)
         {
             _keyHint.Text = rejection + " Press another key, or Esc to cancel.";
-            _keyHint.ForeColor = Color.Firebrick;
+            _keyHint.ForeColor = Theme.ErrorText;
             return true;
         }
 
@@ -133,6 +173,15 @@ internal sealed class SettingsForm : Form
         grid.Controls.Add(new Label { AutoSize = true });
         grid.Controls.Add(_keyHint);
 
+        // Only when idle
+        var idleRow = Flow(_onlyWhenIdle, _idle, _idleUnit);
+        idleRow.Margin = new Padding(0, 2, 0, 0);
+        grid.Controls.Add(idleRow);
+        grid.SetColumnSpan(idleRow, 2);
+        _idleHint.Margin = new Padding(20, 0, 3, 6);
+        grid.Controls.Add(_idleHint);
+        grid.SetColumnSpan(_idleHint, 2);
+
         // Options
         var checks = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 4) };
         checks.Controls.Add(_startWithWindows);
@@ -150,6 +199,7 @@ internal sealed class SettingsForm : Form
         };
         fileLink.LinkArea = new LinkArea("Settings file: ".Length, settingsPath.Length);
         fileLink.LinkClicked += (_, _) => OpenFolder(settingsPath);
+        Theme.StyleLink(fileLink);
         grid.Controls.Add(fileLink);
         grid.SetColumnSpan(fileLink, 2);
 
@@ -174,6 +224,8 @@ internal sealed class SettingsForm : Form
         _interval.Value = Math.Clamp(settings.IntervalSeconds, AppSettings.MinIntervalSeconds, AppSettings.MaxIntervalSeconds);
         _modeKey.Checked = settings.Mode == KeepAwakeMode.KeyPress;
         _modeStes.Checked = settings.Mode == KeepAwakeMode.ExecutionState;
+        _onlyWhenIdle.Checked = settings.OnlyWhenIdle;
+        _idle.Value = Math.Clamp(settings.IdleSeconds, AppSettings.MinIdleSeconds, AppSettings.MaxIdleSeconds);
         _startWithWindows.Checked = settings.StartWithWindows;
         _startInactive.Checked = settings.StartInactive;
 
@@ -186,8 +238,19 @@ internal sealed class SettingsForm : Form
 
         var current = KeyCatalog.TryParse(settings.Key, out var parsed) ? parsed : KeyCatalog.Default;
         SelectKey(current);
-        UpdateKeyControls();
+        UpdateEnabledControls();
     }
+
+    /// <summary>Everything the user can change, as text, to tell whether anything was changed.</summary>
+    private string CurrentState() => string.Join(
+        "|",
+        _interval.Text,
+        _modeKey.Checked,
+        _lastKeyItem?.Key.Code,
+        _onlyWhenIdle.Checked,
+        _idle.Text,
+        _startWithWindows.Checked,
+        _startInactive.Checked);
 
     private void SelectKey(VirtualKey key)
     {
@@ -229,7 +292,7 @@ internal sealed class SettingsForm : Form
         _key.Enabled = false;
         _capture.Enabled = false;
         _ok.Enabled = false;
-        _keyHint.ForeColor = SystemColors.HotTrack;
+        _keyHint.ForeColor = Theme.AccentText;
         _keyHint.Text = "Press the key Wakeful should use… (Esc cancels)";
         Focus();
     }
@@ -254,12 +317,16 @@ internal sealed class SettingsForm : Form
         _capture.Focus();
     }
 
-    private void UpdateKeyControls()
+    private void UpdateEnabledControls()
     {
         var keyMode = _modeKey.Checked;
         _key.Enabled = keyMode && !_capturing;
         _capture.Enabled = keyMode && !_capturing;
+        _onlyWhenIdle.Enabled = keyMode;
+        _idle.Enabled = keyMode && _onlyWhenIdle.Checked;
+        _idleUnit.Enabled = _idle.Enabled;
         UpdateKeyHint();
+        UpdateIdleHint();
     }
 
     private void UpdateKeyHint()
@@ -271,7 +338,7 @@ internal sealed class SettingsForm : Form
 
         if (!_modeKey.Checked)
         {
-            _keyHint.ForeColor = SystemColors.GrayText;
+            _keyHint.ForeColor = Theme.HintText;
             _keyHint.Text = "No key is pressed in this mode. Windows will not sleep or turn the display off, but apps may still show you as away, and a screen saver or lock policy may still start.";
             return;
         }
@@ -284,35 +351,56 @@ internal sealed class SettingsForm : Form
 
         if (KeyCatalog.IsSafe(item.Key))
         {
-            _keyHint.ForeColor = SystemColors.GrayText;
+            _keyHint.ForeColor = Theme.HintText;
             _keyHint.Text = KeyCatalog.IsToggleKey(item.Key)
                 ? $"{item.Key.DisplayName} is pressed twice so its on/off state does not change."
                 : $"{item.Key.DisplayName} does nothing in almost every app.";
         }
         else
         {
-            _keyHint.ForeColor = Color.DarkGoldenrod;
+            _keyHint.ForeColor = Theme.WarningText;
             _keyHint.Text = $"{item.Key.DisplayName} may type or trigger shortcuts in the app you are using. F13–F24 are the safest choice.";
         }
+    }
+
+    private void UpdateIdleHint()
+    {
+        _idleHint.ForeColor = Theme.HintText;
+        if (!_modeKey.Checked)
+        {
+            _idleHint.Text = "Only used in key-press mode.";
+            return;
+        }
+
+        var interval = (int)_interval.Value;
+        if (!_onlyWhenIdle.Checked)
+        {
+            _idleHint.Text = $"Presses every {interval} s, even while you are using the PC.";
+            return;
+        }
+
+        var maxGap = SettingsValidator.MaxSecondsWithoutInput(new AppSettings
+        {
+            IntervalSeconds = interval,
+            OnlyWhenIdle = true,
+            IdleSeconds = (int)_idle.Value,
+        });
+        _idleHint.Text = $"No presses while you use the PC. Windows never sees more than about {maxGap} s without input.";
     }
 
     private void OnSave()
     {
         _errors.Clear();
-        var valid = true;
-        var seconds = 0;
-
-        // NumericUpDown quietly clamps typed values when it loses focus (which clicking Save
-        // does), so report what was actually typed instead of saving the clamped value.
-        if (_intervalProblem is not null)
-        {
-            _errors.SetError(_interval, _intervalProblem);
-            _intervalProblem = null;
-            valid = false;
-        }
-        else if (!SettingsValidator.TryParseInterval(_interval.Text, out seconds, out var intervalError))
+        var valid = _interval.TryGetSeconds(out var seconds, out var intervalError);
+        if (!valid)
         {
             _errors.SetError(_interval, intervalError);
+        }
+
+        var idleValid = _idle.TryGetSeconds(out var idleSeconds, out var idleError);
+        if (!idleValid)
+        {
+            _errors.SetError(_idle, idleError);
             valid = false;
         }
 
@@ -333,6 +421,8 @@ internal sealed class SettingsForm : Form
             IntervalSeconds = seconds,
             Key = keyName!,
             Mode = _modeStes.Checked ? KeepAwakeMode.ExecutionState : KeepAwakeMode.KeyPress,
+            OnlyWhenIdle = _onlyWhenIdle.Checked,
+            IdleSeconds = idleSeconds,
             StartWithWindows = _startWithWindows.Checked,
             StartInactive = _startInactive.Checked,
         };
@@ -344,9 +434,12 @@ internal sealed class SettingsForm : Form
             return;
         }
 
-        DialogResult = DialogResult.OK;
+        _saved = true;
         Close();
     }
+
+    private static Label Hint() =>
+        new() { AutoSize = true, MaximumSize = new Size(420, 0), Padding = new Padding(0, 2, 0, 6) };
 
     private static void AddRow(TableLayoutPanel grid, string label, Control control)
     {
@@ -368,16 +461,48 @@ internal sealed class SettingsForm : Form
         Process.Start(new ProcessStartInfo { FileName = folder, UseShellExecute = true })?.Dispose();
     }
 
-    /// <summary>A NumericUpDown that reports typed text it is about to clamp or discard.</summary>
-    private sealed class IntervalBox : NumericUpDown
+    private delegate bool SecondsParser(string? text, out int seconds, out string? error);
+
+    /// <summary>
+    /// A NumericUpDown for a number of seconds. NumericUpDown quietly clamps typed values when it
+    /// loses focus (which clicking Save does), so this remembers what was actually typed and
+    /// reports it on Save instead of saving the clamped value.
+    /// </summary>
+    private sealed class SecondsBox : NumericUpDown
     {
-        public event EventHandler<string>? OutOfRange;
+        private readonly SecondsParser _parse;
+        private string? _problem;
+
+        public SecondsBox(int minimum, int maximum, SecondsParser parse)
+        {
+            _parse = parse;
+            Minimum = minimum;
+            Maximum = maximum;
+            Width = 70;
+            TextAlign = HorizontalAlignment.Right;
+            Anchor = AnchorStyles.Left;
+        }
+
+        public bool TryGetSeconds(out int seconds, out string? error)
+        {
+            if (_problem is not null)
+            {
+                seconds = 0;
+                error = _problem;
+                _problem = null;
+                return false;
+            }
+
+            return _parse(Text, out seconds, out error);
+        }
 
         protected override void ValidateEditText()
         {
-            if (UserEdit && !SettingsValidator.TryParseInterval(Text, out _, out var error))
+            if (UserEdit)
             {
-                OutOfRange?.Invoke(this, error!);
+                _problem = _parse(Text, out _, out var error)
+                    ? null
+                    : error + " The box has been reset to the nearest allowed value; check it and save again.";
             }
 
             base.ValidateEditText();
