@@ -17,7 +17,8 @@ prefix="Maintenance release suggested"
 dotnet_list="https://raw.githubusercontent.com/dotnet/core/main/release-notes/10.0/releases.json"
 
 if ! release=$(gh api "repos/$repo/releases/latest" 2>/dev/null); then
-  echo "No Wakeful release yet: nothing to compare."
+  echo "Couldn't read the latest Wakeful release (none published yet, or GitHub didn't answer)."
+  echo "Nothing to compare; the next run tries again."
   exit 0
 fi
 tag=$(jq -r '.tag_name' <<<"$release")

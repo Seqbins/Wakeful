@@ -58,7 +58,7 @@ emails you if it does pause the check.
 Before you tag a release:
 
 1. Make sure `dotnet test` passes and the app runs on a real Windows machine. Toggle it, open
-   Settings, capture a key, switch the mode, try **Activate for**, click **Check for updates**
-   in About, and exit.
+   Settings, capture a key, switch the mode, let a short **Activate for** run out (the
+   *time is up* notification should show), click **Check for updates** in About, and exit.
 2. Check that the `RepositoryUrl` in `Directory.Build.props`, the link in `AboutForm` and the
    URLs in `UpdateChecker` point to the right repository.
