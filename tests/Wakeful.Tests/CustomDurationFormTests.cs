@@ -49,4 +49,15 @@ public sealed class CustomDurationFormTests
         Assert.Equal(TimeSpan.FromMinutes(135), started);
         Assert.False(form.Visible);
     });
+
+    [Fact]
+    public void Tab_reaches_Start_before_Cancel() => StaThread.Run(() =>
+    {
+        using var form = new CustomDurationForm(TimeSpan.FromMinutes(90), _ => { });
+        form.Show();
+
+        var start = form.StartButtonForTests;
+        Assert.True(start.TabIndex < start.Parent!.Controls.Cast<Control>().Single(c => c != start).TabIndex);
+        form.Close();
+    });
 }

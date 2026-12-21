@@ -104,4 +104,15 @@ public sealed class SettingsFormTests
 
         Assert.False(saveCalled);
     }
+
+    [Fact]
+    public void Tab_reaches_Save_before_Cancel() => StaThread.Run(() =>
+    {
+        using var form = new SettingsForm(new AppSettings(), SettingsPath, _ => null);
+        form.Show();
+
+        Assert.True(form.SaveButtonForTests.TabIndex < form.CancelButtonForTests.TabIndex);
+        Assert.Same(form.SaveButtonForTests.Parent, form.CancelButtonForTests.Parent);
+        form.CloseWithoutPrompt();
+    });
 }

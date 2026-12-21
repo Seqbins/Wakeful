@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Platform-neutral logic (settings, validation, command line, keep-awake loop).
+    Platform-neutral logic (settings, validation, command line, keep-awake loop, the
+    "Activate for" countdown and the update check).
     Kept free of WinForms so it can be unit tested on any OS.
   -->
   <PropertyGroup>

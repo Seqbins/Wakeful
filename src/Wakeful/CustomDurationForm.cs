@@ -70,6 +70,10 @@ internal sealed class CustomDurationForm : Form
         };
         buttons.Controls.Add(_cancel);
         buttons.Controls.Add(_ok);
+
+        // Laid out right to left, so set the Tab order by hand: the main button comes first.
+        _ok.TabIndex = 0;
+        _cancel.TabIndex = 1;
         layout.Controls.Add(buttons);
         Controls.Add(layout);
 
