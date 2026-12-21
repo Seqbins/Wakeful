@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/Seqbins/Wakeful/actions/workflows/build.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/Seqbins/Wakeful/build.yml?branch=main&label=build" alt="Build status"></a>
   <a href="https://github.com/Seqbins/Wakeful/releases/latest"><img src="https://img.shields.io/github/v/release/Seqbins/Wakeful?label=release" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4" alt="Platform: Windows 10 and 11">
+  <a href="#what-it-is"><img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4" alt="Platform: Windows 10 and 11"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
 </p>
 
