@@ -4,7 +4,8 @@ namespace Wakeful.Core;
 
 /// <summary>
 /// Options given on the command line. They override the saved settings for the running
-/// session only and are never written to settings.json.
+/// session only. They reach settings.json only if the user saves the Settings window, which
+/// shows the values in use.
 /// </summary>
 public sealed record CommandLineOptions
 {

@@ -106,6 +106,22 @@ public sealed class SettingsFormTests
     }
 
     [Fact]
+    public void Switching_to_the_no_input_mode_while_capturing_leaves_the_key_box_off() => StaThread.Run(() =>
+    {
+        using var form = new SettingsForm(new AppSettings(), SettingsPath, _ => null);
+        form.Show();
+
+        form.CaptureButtonForTests.PerformClick();
+        form.NoInputModeForTests.Checked = true;
+        form.CancelCaptureForTests();
+
+        Assert.False(form.KeyBoxForTests.Enabled);
+        Assert.False(form.CaptureButtonForTests.Enabled);
+        Assert.True(form.SaveButtonForTests.Enabled);
+        form.CloseWithoutPrompt();
+    });
+
+    [Fact]
     public void Tab_reaches_Save_before_Cancel() => StaThread.Run(() =>
     {
         using var form = new SettingsForm(new AppSettings(), SettingsPath, _ => null);

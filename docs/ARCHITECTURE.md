@@ -22,7 +22,7 @@ Wakeful.Core  (net10.0, no UI, unit tested)
 | `AppSettings` | The user settings and their defaults: 59 s, F15, key-press mode, keys pressed even while you use the PC (20 s idle time when that is turned on), not at startup, start active. |
 | `SettingsValidator` | Range checks for the interval and idle time, and checks for the key and mode. `Normalize` replaces bad values with defaults. |
 | `KeyCatalog` | Maps names to virtual-key codes (`F15` ↔ `0x7E`), lists the safe keys, and refuses keys with side effects (Win, Sleep, media and volume keys, mouse buttons). |
-| `SettingsStore` | Reads and writes JSON at `%APPDATA%\Wakeful\settings.json`. It writes atomically through a temporary file and survives a corrupt file. |
+| `SettingsStore` | Reads and writes JSON at `%APPDATA%\Wakeful\settings.json`. It writes atomically through a temporary file and survives a corrupt file. A file that is locked by another program is tried for a moment and then left alone: `TrayApp` doesn't save the defaults over it on its own. |
 | `CommandLineParser` | Turns `args` into `CommandLineOptions`, which are session-only overrides. |
 | `KeepAwakeService` | Owns the timer. In key mode each tick sends a key press. With "only when idle" it ticks every second instead, and presses only after the user has been idle for the set time, then every interval; it tells its own presses apart from the user's input by remembering when it pressed. In STES mode it sets the execution state on start, renews it each tick and clears it on stop or dispose. |
 | `ActiveCountdown` | The "Activate for" countdown, its presets, and parsing and display of durations. It counts on `Environment.TickCount64`, which keeps running while the PC sleeps and ignores changes to the clock. Tests pass a fake clock. |
@@ -64,7 +64,8 @@ effective = overrides.ApplyTo(saved)
 - `saved` comes from `settings.json` and changes only when you save the dialog or toggle
   **Start with Windows**.
 - `overrides` come from the command line, at launch or forwarded from a second instance. Saving
-  the dialog clears the interval, key and mode overrides.
+  the dialog clears the interval, key and mode overrides. The dialog shows the effective values,
+  so saving it writes them to `settings.json`.
 - **Active / Inactive** is runtime state. It is never saved. Use *Start inactive* to choose
   the state at launch.
 - **Activate for** is runtime state too. The countdown and the last custom time are never

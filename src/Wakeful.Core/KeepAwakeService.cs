@@ -237,8 +237,11 @@ public sealed class KeepAwakeService : IDisposable
     /// </summary>
     private bool PulseWhenIdle()
     {
-        var now = _native.GetTickCount();
+        // Read in this order, so the last input is never newer than "now". The other way round,
+        // input arriving between the two reads would make the idle time wrap to about 49 days
+        // and Wakeful would press while the user is typing.
         var lastInput = _native.GetLastInputTick();
+        var now = _native.GetTickCount();
 
         if (lastInput != _lastObservedInput)
         {

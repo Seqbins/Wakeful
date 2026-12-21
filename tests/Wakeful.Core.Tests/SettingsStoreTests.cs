@@ -146,6 +146,42 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(20, settings.IdleSeconds);
     }
 
+    [Fact]
+    public void A_locked_file_gives_defaults_and_is_left_alone()
+    {
+        new SettingsStore(FilePath).Save(new AppSettings { IntervalSeconds = 30 });
+        var store = new SettingsStore(FilePath);
+
+        using (Lock())
+        {
+            Assert.Equal(new AppSettings(), store.Load());
+            Assert.True(store.CouldNotOpenFile);
+            Assert.Contains("could not be opened", store.LastLoadError, StringComparison.Ordinal);
+        }
+
+        Assert.False(File.Exists(FilePath + ".bad"));
+        Assert.Equal(30, store.Load().IntervalSeconds);
+        Assert.False(store.CouldNotOpenFile);
+        Assert.Null(store.LastLoadError);
+    }
+
+    [Fact]
+    public async Task A_file_locked_only_for_a_moment_is_read_after_all()
+    {
+        new SettingsStore(FilePath).Save(new AppSettings { IntervalSeconds = 30 });
+        var store = new SettingsStore(FilePath);
+        var locked = Lock();
+
+        var load = Task.Run(store.Load);
+        await Task.Delay(120);
+        await locked.DisposeAsync();
+
+        Assert.Equal(30, (await load).IntervalSeconds);
+        Assert.Null(store.LastLoadError);
+    }
+
+    private FileStream Lock() => new(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
     [Theory]
     [InlineData("this is not json")]
     [InlineData("null")]

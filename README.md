@@ -136,7 +136,8 @@ anything. The file looks like this:
 
 `mode` is either `"KeyPress"` or `"ExecutionState"`. You can edit the file by hand. If it can't
 be read, Wakeful keeps a copy as `settings.json.bad`, starts with the defaults and shows a
-notification.
+notification. If another program has the file locked, Wakeful uses the defaults for now and
+leaves the file as it is.
 
 ## Command line
 
@@ -155,8 +156,9 @@ wakeful.exe [seconds] [--key NAME] [--mode key|stes] [--startoff] [--exit-after 
 
 Options can also be written as `--key=F16`, `-key F16` or `/key:F16`, and they are not case-sensitive.
 
-Command-line options apply **to this session only**. They override the saved settings but are
-never written to `settings.json`. If you save the Settings dialog, the saved values replace them.
+Command-line options apply **to this session only**. They override the saved settings without
+changing `settings.json`. The one exception is the Settings window: it shows the values in use,
+including any from the command line, so clicking **Save** there saves them too.
 
 If Wakeful is already running, starting it again sends the arguments to the running copy
 through a named pipe. The new process then exits. For example:

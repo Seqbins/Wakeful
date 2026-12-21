@@ -5,6 +5,10 @@ namespace Wakeful.Core;
 /// <summary>Reads and writes <see cref="AppSettings"/> as JSON, by default in <c>%APPDATA%\Wakeful\settings.json</c>.</summary>
 public sealed class SettingsStore
 {
+    // Another program (backup, antivirus) may hold the file for a moment, often right at sign-in.
+    private const int OpenAttempts = 5;
+    private static readonly TimeSpan OpenRetryDelay = TimeSpan.FromMilliseconds(100);
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -33,13 +37,23 @@ public sealed class SettingsStore
     public string? LastLoadError { get; private set; }
 
     /// <summary>
+    /// True when the last <see cref="Load"/> found the file but could not open it, e.g. because
+    /// another program had it locked. The user's settings are still in it, so don't save over them
+    /// without asking. Loading again, or saving, clears this.
+    /// </summary>
+    public bool CouldNotOpenFile { get; private set; }
+
+    /// <summary>
     /// Loads the settings. A missing file gives the defaults. An unreadable file also gives the
     /// defaults: it is kept as <c>settings.json.bad</c> and <see cref="LastLoadError"/> says why.
+    /// A file that can't be opened is tried a few times, then left alone; see
+    /// <see cref="CouldNotOpenFile"/>.
     /// Out-of-range values are replaced by their defaults.
     /// </summary>
     public AppSettings Load()
     {
         LastLoadError = null;
+        CouldNotOpenFile = false;
         if (!File.Exists(FilePath))
         {
             return new AppSettings();
@@ -47,7 +61,7 @@ public sealed class SettingsStore
 
         try
         {
-            var json = File.ReadAllText(FilePath);
+            var json = ReadFile();
             var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions)
                 ?? throw new JsonException("The file is empty or contains null.");
             return SettingsValidator.Normalize(loaded);
@@ -60,7 +74,8 @@ public sealed class SettingsStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            LastLoadError = $"{FilePath} could not be opened ({ex.Message}). Default settings are in use.";
+            LastLoadError = $"{FilePath} could not be opened ({ex.Message}). Default settings are in use for now; the file was not changed.";
+            CouldNotOpenFile = true;
             return new AppSettings();
         }
     }
@@ -85,6 +100,22 @@ public sealed class SettingsStore
         var tempPath = FilePath + ".tmp";
         File.WriteAllText(tempPath, JsonSerializer.Serialize(normalized, JsonOptions));
         File.Move(tempPath, FilePath, overwrite: true);
+        CouldNotOpenFile = false;
+    }
+
+    private string ReadFile()
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(FilePath);
+            }
+            catch (IOException) when (attempt < OpenAttempts)
+            {
+                Thread.Sleep(OpenRetryDelay);
+            }
+        }
     }
 
     private void TryKeepBadCopy()

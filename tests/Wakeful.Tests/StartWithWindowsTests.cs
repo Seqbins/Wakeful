@@ -42,6 +42,74 @@ public sealed class StartWithWindowsTests
             Assert.Contains("Access denied.", text, StringComparison.Ordinal);
         });
 
+    [Fact]
+    public void An_open_Settings_window_follows_the_menu_item() => WithApp(new FakeStartupEntry(), (app, _, store) =>
+    {
+        app.ShowSettingsForTests();
+        var form = app.SettingsFormForTests!;
+        var asked = false;
+        form.ConfirmDiscard = _ => asked = true;
+
+        app.ToggleStartWithWindowsForTests();
+        Assert.True(form.StartWithWindowsForTests.Checked);
+
+        form.SaveButtonForTests.PerformClick(); // must not put the old value back
+        Assert.True(store.Load().StartWithWindows);
+
+        app.ShowSettingsForTests();
+        form = app.SettingsFormForTests!;
+        form.ConfirmDiscard = _ => asked = true;
+        app.ToggleStartWithWindowsForTests();
+        form.CancelButtonForTests.PerformClick(); // nothing was changed in the window itself
+        Assert.False(asked);
+    });
+
+    [Fact]
+    public void Settings_locked_at_start_up_are_never_replaced_with_the_defaults() => StaThread.Run(() =>
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "wakeful-ui-tests", Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(folder, "settings.json");
+        try
+        {
+            new SettingsStore(path).Save(new AppSettings
+            {
+                IntervalSeconds = 30, Mode = KeepAwakeMode.ExecutionState, StartWithWindows = true, StartInactive = true,
+            });
+            var store = new SettingsStore(path);
+            AppSettings saved;
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                saved = store.Load();
+            }
+
+            saved.StartInactive = true; // never simulates key presses in tests
+            using var app = new TrayApp(store, saved, new CommandLineOptions(), instance: null, startup: new FakeStartupEntry { Enabled = true });
+            Assert.Equal("Settings could not be opened", app.LastBalloonForTests?.Title);
+            Assert.True(app.StartWithWindowsCheckedForTests);
+            Assert.Equal(30, new SettingsStore(path).Load().IntervalSeconds);
+
+            app.ToggleStartWithWindowsForTests(); // reads the file again before changing it
+            var after = new SettingsStore(path).Load();
+            Assert.False(after.StartWithWindows);
+            Assert.Equal(30, after.IntervalSeconds);
+            Assert.Equal(KeepAwakeMode.ExecutionState, after.Mode);
+            app.ExitThread();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    });
+
+    [Fact]
+    public void A_failure_is_explained_for_the_mode_in_use()
+    {
+        var error = new System.ComponentModel.Win32Exception(5);
+
+        Assert.Contains("key press", TrayApp.DescribeFailure(error, KeepAwakeMode.KeyPress), StringComparison.Ordinal);
+        Assert.DoesNotContain("key press", TrayApp.DescribeFailure(error, KeepAwakeMode.ExecutionState), StringComparison.Ordinal);
+    }
+
     private static void WithApp(FakeStartupEntry startup, Action<TrayApp, FakeStartupEntry, SettingsStore> test) => StaThread.Run(() =>
     {
         var folder = Path.Combine(Path.GetTempPath(), "wakeful-ui-tests", Guid.NewGuid().ToString("N"));

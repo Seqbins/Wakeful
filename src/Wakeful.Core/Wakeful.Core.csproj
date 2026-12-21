@@ -6,6 +6,13 @@
     Kept free of WinForms so it can be unit tested on any OS.
   -->
   <PropertyGroup>
+    <!--
+      Before moving past .NET 10: from .NET 11 on, Environment.TickCount and TickCount64 no longer
+      count the time the PC sleeps on Windows. "Only when I'm away" compares TickCount with
+      GetLastInputInfo, and "Activate for" and exit-after count on TickCount64, so call Win32's
+      GetTickCount and GetTickCount64 there instead. The monthly .NET security check
+      (.github/scripts/dotnet-check.sh) also looks at .NET 10 only.
+    -->
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Wakeful.Core</RootNamespace>
     <!-- Needed by the [LibraryImport] source generator. -->

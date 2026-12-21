@@ -119,7 +119,7 @@ internal sealed class TrayApp : ApplicationContext
 
         if (store.LastLoadError is { } loadError)
         {
-            ShowBalloon("Settings were reset", loadError, ToolTipIcon.Warning);
+            ShowBalloon(store.CouldNotOpenFile ? "Settings could not be opened" : "Settings were reset", loadError, ToolTipIcon.Warning);
         }
         else if (firstRun)
         {
@@ -148,6 +148,10 @@ internal sealed class TrayApp : ApplicationContext
     internal void ToggleStartWithWindowsForTests() => ToggleStartWithWindows();
 
     internal bool StartWithWindowsCheckedForTests => _startupItem.Checked;
+
+    internal SettingsForm? SettingsFormForTests => _settingsForm;
+
+    internal void ShowSettingsForTests() => ShowSettings();
 
     /// <summary>The title and text of the last notification shown.</summary>
     internal (string Title, string Text)? LastBalloonForTests { get; private set; }
@@ -275,12 +279,51 @@ internal sealed class TrayApp : ApplicationContext
 
     private void ToggleStartWithWindows()
     {
+        var enable = !_saved.StartWithWindows;
+        if (!ReloadUnopenedSettings())
+        {
+            ShowBalloon("Start with Windows", _store.LastLoadError!, ToolTipIcon.Warning);
+            return;
+        }
+
         var updated = _saved.Clone();
-        updated.StartWithWindows = !updated.StartWithWindows;
-        if (TrySaveSettings(updated, clearOverrides: false) is { } error)
+        updated.StartWithWindows = enable;
+        var error = TrySaveSettings(updated, clearOverrides: false);
+        if (_saved.StartWithWindows == enable)
+        {
+            // Otherwise saving an open Settings window would put the old value back.
+            _settingsForm?.UpdateStartWithWindows(enable);
+        }
+
+        if (error is not null)
         {
             ShowBalloon("Start with Windows", error, ToolTipIcon.Warning);
         }
+    }
+
+    /// <summary>
+    /// When settings.json could not be opened at start-up, the defaults are in use and the user's
+    /// settings are still in the file. Tries to read them again, so that a change made now doesn't
+    /// replace them with the defaults. Returns false when the file still can't be opened.
+    /// </summary>
+    private bool ReloadUnopenedSettings()
+    {
+        if (!_store.CouldNotOpenFile)
+        {
+            return true;
+        }
+
+        var loaded = _store.Load();
+        if (_store.CouldNotOpenFile)
+        {
+            return false;
+        }
+
+        _saved = loaded;
+        SyncStartupEntry(); // start-up did this with the defaults
+        TryRun(() => _service.Configure(KeepAwakeOptions.FromSettings(Effective)), "The settings could not be applied");
+        UpdateUi();
+        return true;
     }
 
     private void ShowSettings()
@@ -291,6 +334,8 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
+        // Shows the user's own settings if the file can be opened by now.
+        ReloadUnopenedSettings();
         _settingsForm = new SettingsForm(Effective, _store.FilePath, settings => TrySaveSettings(settings, clearOverrides: true));
         _settingsForm.FormClosed += (_, _) =>
         {
@@ -475,7 +520,13 @@ internal sealed class TrayApp : ApplicationContext
             if (!_saved.StartWithWindows && _startup.IsEnabled())
             {
                 _saved.StartWithWindows = true;
-                _store.Save(_saved);
+
+                // When the file could not be opened, _saved holds the defaults: saving them now
+                // would replace the user's settings.
+                if (!_store.CouldNotOpenFile)
+                {
+                    _store.Save(_saved);
+                }
             }
 
             // Rewrites the entry if the exe has moved since it was made.
@@ -498,10 +549,19 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         _lastFailureNoticeUtc = DateTime.UtcNow;
-        var detail = e.Error is Win32Exception
+        ShowBalloon("Wakeful could not keep the PC awake", DescribeFailure(e.Error, _service.Options.Mode), ToolTipIcon.Warning);
+    }
+
+    internal static string DescribeFailure(Exception error, KeepAwakeMode mode)
+    {
+        if (error is not Win32Exception)
+        {
+            return error.Message;
+        }
+
+        return mode == KeepAwakeMode.KeyPress
             ? "Windows blocked the simulated key press. This happens while an app running as administrator, a UAC prompt or the lock screen has focus."
-            : e.Error.Message;
-        ShowBalloon("Wakeful could not keep the PC awake", detail, ToolTipIcon.Warning);
+            : "Windows didn't accept the request to stay awake. Wakeful will try again.";
     }
 
     private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)

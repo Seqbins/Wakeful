@@ -35,6 +35,7 @@ internal sealed class SettingsForm : Form
     private KeyItem? _lastKeyItem;
     private bool _capturing;
     private string _initialState = string.Empty;
+    private bool _initialStartWithWindows;
     private bool _saved;
     private bool _closeWithoutPrompt;
 
@@ -59,6 +60,16 @@ internal sealed class SettingsForm : Form
 
     internal CheckBox OnlyWhenIdleForTests => _onlyWhenIdle;
 
+    internal CheckBox StartWithWindowsForTests => _startWithWindows;
+
+    internal RadioButton NoInputModeForTests => _modeStes;
+
+    internal ComboBox KeyBoxForTests => _key;
+
+    internal Button CaptureButtonForTests => _capture;
+
+    internal void CancelCaptureForTests() => EndCapture(null);
+
     public SettingsForm(AppSettings current, string settingsPath, Func<AppSettings, string?> save)
     {
         _save = save;
@@ -82,6 +93,7 @@ internal sealed class SettingsForm : Form
         BuildLayout(settingsPath);
         LoadValues(current);
         _initialState = CurrentState();
+        _initialStartWithWindows = _startWithWindows.Checked;
 
         _modeKey.CheckedChanged += (_, _) => UpdateEnabledControls();
         _onlyWhenIdle.CheckedChanged += (_, _) => UpdateEnabledControls();
@@ -100,6 +112,13 @@ internal sealed class SettingsForm : Form
         Close();
     }
 
+    /// <summary>Follows a change made in the tray menu while this window is open.</summary>
+    public void UpdateStartWithWindows(bool enabled)
+    {
+        _initialStartWithWindows = enabled;
+        _startWithWindows.Checked = enabled;
+    }
+
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         base.OnFormClosing(e);
@@ -113,7 +132,7 @@ internal sealed class SettingsForm : Form
             EndCapture(null);
         }
 
-        if (CurrentState() == _initialState)
+        if (CurrentState() == _initialState && _startWithWindows.Checked == _initialStartWithWindows)
         {
             return;
         }
@@ -260,7 +279,10 @@ internal sealed class SettingsForm : Form
         UpdateEnabledControls();
     }
 
-    /// <summary>Everything the user can change, as text, to tell whether anything was changed.</summary>
+    /// <summary>
+    /// What the user can change, as text, to tell whether anything was changed. Start with Windows
+    /// is compared on its own, because the tray menu can change it while this window is open.
+    /// </summary>
     private string CurrentState() => string.Join(
         "|",
         _interval.Text,
@@ -268,7 +290,6 @@ internal sealed class SettingsForm : Form
         _lastKeyItem?.Key.Code,
         _onlyWhenIdle.Checked,
         _idle.Text,
-        _startWithWindows.Checked,
         _startInactive.Checked);
 
     private void SelectKey(VirtualKey key)
@@ -319,9 +340,8 @@ internal sealed class SettingsForm : Form
     private void EndCapture(VirtualKey? key)
     {
         _capturing = false;
-        _key.Enabled = true;
-        _capture.Enabled = true;
         _ok.Enabled = true;
+        UpdateEnabledControls(); // the mode may have been switched while capturing
 
         if (key is { } captured)
         {

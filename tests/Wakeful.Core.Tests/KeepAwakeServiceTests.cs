@@ -29,6 +29,17 @@ public sealed class KeepAwakeServiceTests
         private uint? _lateStamp;
         private bool _lateStampSkipped;
 
+        /// <summary>When set, runs once, right after the next clock read of either kind.</summary>
+        public Action? AfterNextRead { get; set; }
+
+        private uint ThenRunHook(uint value)
+        {
+            var hook = AfterNextRead;
+            AfterNextRead = null;
+            hook?.Invoke();
+            return value;
+        }
+
         public uint GetLastInputTick()
         {
             if (_lateStamp is uint stamp)
@@ -49,10 +60,10 @@ public sealed class KeepAwakeServiceTests
                 }
             }
 
-            return LastInput;
+            return ThenRunHook(LastInput);
         }
 
-        public uint GetTickCount() => Now;
+        public uint GetTickCount() => ThenRunHook(Now);
 
         /// <summary>The user touches the mouse or keyboard right now.</summary>
         public void UserInput() => LastInput = Now;
@@ -279,6 +290,31 @@ public sealed class KeepAwakeServiceTests
 
         // The user does something every 5 seconds for 10 minutes.
         RunSeconds(service, native, 600, s => { if (s % 5 == 0) native.UserInput(); });
+
+        Assert.Empty(native.PressTimes);
+        Assert.True(service.IsWaitingForIdle);
+    }
+
+    /// <summary>
+    /// Regression: input arriving between the two clock reads of one check made the idle time wrap
+    /// to about 49 days, so Wakeful pressed while the user was typing.
+    /// </summary>
+    [Fact]
+    public void Only_when_idle_does_not_press_when_input_arrives_during_the_check()
+    {
+        var native = new FakeNative();
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 30, idleSeconds: 20));
+        service.Start();
+
+        RunSeconds(service, native, 5, _ =>
+        {
+            native.UserInput();
+            native.AfterNextRead = () =>
+            {
+                native.Now += 16;
+                native.UserInput();
+            };
+        });
 
         Assert.Empty(native.PressTimes);
         Assert.True(service.IsWaitingForIdle);
