@@ -283,6 +283,13 @@ tools/                 Icon generator
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit together and
 [docs/RELEASING.md](docs/RELEASING.md) for how releases are made.
 
+## How Wakeful was made
+
+Wakeful was written with the help of an AI coding assistant (Claude). I designed the features,
+tested them on Windows, and decide what goes in. All the code is open, covered by automated
+tests, and every release exe is built by GitHub Actions from this repository, so you can check
+exactly what you're running.
+
 ## Contributing
 
 Issues and pull requests are welcome. Please run `dotnet test` before you open a pull request,
