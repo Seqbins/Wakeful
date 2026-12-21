@@ -78,7 +78,8 @@ The exe isn't code-signed, so Windows SmartScreen may warn you the first time yo
 Choose **More info → Run anyway**, or build it yourself from source (see below).
 
 To uninstall Wakeful, untick **Start with Windows**, exit the app, and delete the exe and the
-`%APPDATA%\Wakeful` folder.
+`%APPDATA%\Wakeful` folder. If the menu says *off in Task Manager*, click it and turn Wakeful on
+in Windows first, so that you can untick it.
 
 ## Usage
 

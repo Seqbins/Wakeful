@@ -1,7 +1,7 @@
 name: .NET security check
 
 # Once a month, after Microsoft's usual Patch Tuesday, check whether .NET 10 security updates
-# came out after Wakeful's latest release. Keeps one open issue while they are waiting and
+# are missing from Wakeful's latest release. Keeps one open issue while they are waiting and
 # closes it after the next release. See .github/scripts/dotnet-check.sh.
 on:
   schedule:

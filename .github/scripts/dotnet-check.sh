@@ -2,11 +2,12 @@
 # Monthly check, run by .github/workflows/dotnet-check.yml.
 #
 # Wakeful.exe includes the .NET runtime, so a .NET security fix reaches users only through a
-# new Wakeful release. This script compares Microsoft's .NET 10 release list with the date of
-# Wakeful's latest release and keeps one open issue while security updates are waiting:
+# new Wakeful release. This script reads which .NET version the latest released exe includes,
+# compares it with Microsoft's .NET 10 release list and keeps one open issue while security
+# updates are waiting:
 #   - newer .NET 10 security releases exist and no issue is open: it opens one;
 #   - a later security release comes out: it updates that issue;
-#   - Wakeful has been released since: it closes the issue.
+#   - a Wakeful release includes them all: it closes the issue.
 #
 # Needs: gh (with GH_TOKEN), jq, curl. REPO=owner/name. DRY_RUN=1 prints instead of writing.
 set -euo pipefail
@@ -25,10 +26,28 @@ tag=$(jq -r '.tag_name' <<<"$release")
 released=$(jq -r '.published_at[0:10]' <<<"$release")
 echo "Latest Wakeful release: $tag, published $released"
 
+# The exe names the runtime packages it was built from, so its .NET version is certain. Dates
+# would miss a fix that comes out later on the same day as a Wakeful release.
+exe_url=$(jq -r '[.assets[] | select(.name == "Wakeful.exe")][0].browser_download_url // empty' <<<"$release")
+if [[ -z "$exe_url" ]]; then
+  echo "::error::Release $tag has no Wakeful.exe. Check its Build run."
+  exit 1
+fi
+exe=$(mktemp)
+trap 'rm -f "$exe"' EXIT
+curl -sfL --retry 3 -o "$exe" "$exe_url"
+included=$({ grep -aoE 'Microsoft\.NETCore\.App\.Runtime\.win-x64/10\.0\.[0-9]+' "$exe" || true; } | sort -u | sed 's|.*/||')
+if [[ ! "$included" =~ ^10\.0\.[0-9]+$ ]]; then
+  echo "::error::Couldn't tell which .NET 10 version Wakeful.exe $tag includes (found: '${included//$'\n'/ }')."
+  exit 1
+fi
+echo "It includes .NET $included"
+
 dotnet=$(curl -sfL --retry 3 "$dotnet_list")
-# Newest first, as in Microsoft's list. Dates are YYYY-MM-DD, so text comparison works.
-newer=$(jq --arg since "$released" \
-  '[.releases[] | select(.security == true and ."release-date" > $since)]' <<<"$dotnet")
+# Newest first, as in Microsoft's list. Previews such as 10.0.0-rc.1 don't match the pattern.
+newer=$(jq --argjson patch "${included##*.}" \
+  '[.releases[] | select(.security == true and (."release-version" | test("^10\\.0\\.[0-9]+$"))
+    and (."release-version" | split(".")[2] | tonumber) > $patch)]' <<<"$dotnet")
 count=$(jq 'length' <<<"$newer")
 
 issue=$(gh api "repos/$repo/issues?state=open&per_page=100" \
@@ -36,12 +55,12 @@ issue=$(gh api "repos/$repo/issues?state=open&per_page=100" \
 issue_number=$(jq -r '.number // empty' <<<"${issue:-{\}}")
 
 if [[ "$count" -eq 0 ]]; then
-  echo "No .NET 10 security release since $released."
+  echo "No .NET 10 security release after $included."
   if [[ -n "$issue_number" ]]; then
     echo "Closing issue #$issue_number: $tag already includes the latest fixes."
     if [[ -z "$dry_run" ]]; then
       gh api -X POST "repos/$repo/issues/$issue_number/comments" \
-        -f body="Wakeful $tag was released after the last .NET 10 security update, so it includes the fixes. Closing." >/dev/null
+        -f body="Wakeful $tag includes .NET $included, which has all .NET 10 security fixes so far. Closing." >/dev/null
       gh api -X PATCH "repos/$repo/issues/$issue_number" -f state=closed -f state_reason=completed >/dev/null
     fi
   fi
@@ -59,7 +78,7 @@ fi
 
 rows=$(jq -r '.[] | "| [\(."release-version")](\(."release-notes")) | \(."release-date") | \((."cve-list" // []) | map("[\(."cve-id")](\(."cve-url"))") | join(", ")) |"' <<<"$newer")
 body=$(cat <<BODY
-Wakeful **$tag** was released on $released. Since then, Microsoft has published these .NET 10 security updates:
+Wakeful **$tag** (released $released) includes .NET $included. Microsoft has since published these .NET 10 security updates:
 
 | .NET | Date | Security fixes |
 | --- | --- | --- |

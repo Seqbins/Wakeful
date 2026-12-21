@@ -47,8 +47,8 @@ test projects' NuGet packages. Merge them when CI is green; they need no release
 since they don't change Wakeful itself.
 
 On the 20th of each month, the [.NET security check](../.github/workflows/dotnet-check.yml)
-compares Microsoft's .NET 10 release list with the date of the latest Wakeful release. Because
-the exe includes the .NET runtime, a .NET security fix only reaches users through a new Wakeful
+compares Microsoft's .NET 10 release list with the .NET version inside the latest released exe
+(it downloads the exe, which adds one to its download count). Because the exe includes the .NET runtime, a .NET security fix only reaches users through a new Wakeful
 release. While such fixes are waiting, the check keeps one issue open, titled *Maintenance
 release suggested*, and lists them. Publishing any release closes it on the next run, since CI
 always builds with the newest .NET 10. GitHub pauses scheduled workflows after 60 days without
