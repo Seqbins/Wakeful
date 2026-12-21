@@ -140,13 +140,12 @@ public sealed class StartWithWindowsTests
             Assert.True(form.StartupAppsLinkForTests.Visible);
 
             startup.TurnedOffInWindows = false; // switched back on in Windows
-            form.RefreshStartupStateForTests();
-            Assert.True(form.StartWithWindowsForTests.Checked);
+            WaitUntil(() => form.StartWithWindowsForTests.Checked); // follows by itself, without a click
             Assert.True(form.StartWithWindowsForTests.Enabled);
             Assert.False(form.StartupAppsLinkForTests.Visible);
 
             startup.TurnedOffInWindows = true;
-            form.RefreshStartupStateForTests();
+            WaitUntil(() => !form.StartWithWindowsForTests.Enabled);
             form.IntervalBoxForTests.Value = 30;
             form.SaveButtonForTests.PerformClick();
             Assert.False(form.Visible);
@@ -173,6 +172,18 @@ public sealed class StartWithWindowsTests
 
         Assert.Contains("key press", TrayApp.DescribeFailure(error, KeepAwakeMode.KeyPress), StringComparison.Ordinal);
         Assert.DoesNotContain("key press", TrayApp.DescribeFailure(error, KeepAwakeMode.ExecutionState), StringComparison.Ordinal);
+    }
+
+    /// <summary>Lets the window's timer run until <paramref name="condition"/> is true.</summary>
+    private static void WaitUntil(Func<bool> condition)
+    {
+        var deadline = Environment.TickCount64 + 10_000;
+        while (!condition())
+        {
+            Assert.True(Environment.TickCount64 < deadline, "The window did not follow the change.");
+            Application.DoEvents();
+            Thread.Sleep(20);
+        }
     }
 
     private static void WithApp(FakeStartupEntry startup, Action<TrayApp, FakeStartupEntry, SettingsStore> test) => StaThread.Run(() =>

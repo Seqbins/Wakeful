@@ -40,6 +40,9 @@ internal sealed class SettingsForm : Form
     private readonly Button _cancel = new() { Text = "Cancel", AutoSize = true, MinimumSize = new Size(80, 0) };
     private readonly ErrorProvider _errors = new() { BlinkStyle = ErrorBlinkStyle.NeverBlink };
 
+    // Follows Task Manager's Startup apps while the window is open; Windows doesn't announce changes.
+    private readonly System.Windows.Forms.Timer _startupCheck = new() { Interval = 1000 };
+
     private readonly KeyItem _captureItem = KeyItem.CaptureCommand();
     private KeyItem? _customItem;
     private KeyItem? _lastKeyItem;
@@ -80,8 +83,6 @@ internal sealed class SettingsForm : Form
     internal CheckBox StartWithWindowsForTests => _startWithWindows;
 
     internal LinkLabel StartupAppsLinkForTests => _startupApps;
-
-    internal void RefreshStartupStateForTests() => RefreshStartupState();
 
     internal RadioButton NoInputModeForTests => _modeStes;
 
@@ -125,6 +126,7 @@ internal sealed class SettingsForm : Form
         _key.SelectedIndexChanged += OnKeySelected;
         _capture.Click += (_, _) => BeginCapture();
         _startupApps.LinkClicked += (_, _) => _startup?.OpenStartupApps();
+        _startupCheck.Tick += (_, _) => RefreshStartupState();
         _ok.Click += (_, _) => OnSave();
         _cancel.Click += (_, _) => Close();
     }
@@ -145,10 +147,21 @@ internal sealed class SettingsForm : Form
         RefreshStartupState();
     }
 
-    protected override void OnActivated(EventArgs e)
+    protected override void OnShown(EventArgs e)
     {
-        base.OnActivated(e);
-        RefreshStartupState(); // the user may be back from Task Manager
+        base.OnShown(e);
+        _startupCheck.Enabled = _startup is not null;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _startupCheck.Dispose();
+            _errors.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 
     /// <summary>What Start with Windows is set to, even while the checkbox shows it as switched off.</summary>
