@@ -30,6 +30,5 @@ Before you tag a release:
 
 1. Make sure `dotnet test` passes and the app runs on a real Windows machine. Toggle it, open
    Settings, capture a key, switch the mode and exit.
-2. Update the screenshot in `docs/images/screenshot.png` if the UI has changed.
-3. Check that the `RepositoryUrl` in `Directory.Build.props` and the link in `AboutForm` point
+2. Check that the `RepositoryUrl` in `Directory.Build.props` and the link in `AboutForm` point
    to the right repository.
