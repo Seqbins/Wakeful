@@ -7,7 +7,6 @@ body:
     attributes:
       label: Wakeful version
       description: Shown in **About**. Please check the bug still happens on the [latest release](https://github.com/Seqbins/Wakeful/releases/latest).
-      placeholder: "0.3.1"
     validations:
       required: true
   - type: dropdown

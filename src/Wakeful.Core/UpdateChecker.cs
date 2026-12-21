@@ -12,7 +12,7 @@ public enum UpdateStatus
     /// <summary>A newer release is on GitHub.</summary>
     UpdateAvailable,
 
-    /// <summary>This copy is a CI test build, so it can't be compared with releases.</summary>
+    /// <summary>This copy is a test build (from CI or built on your own PC), so it can't be compared with releases.</summary>
     TestBuild,
 
     /// <summary>GitHub couldn't be asked, or its answer couldn't be used. See <see cref="UpdateCheckResult.Error"/>.</summary>
