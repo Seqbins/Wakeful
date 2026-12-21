@@ -23,7 +23,8 @@ Wakeful is a small tray app with very little exposed to the outside:
   click **Check for updates**.
 - A second copy talks to the running one through a named pipe that only your own Windows
   account can open.
-- It reads and writes only `%APPDATA%\Wakeful\settings.json` and its own entry in
+- It reads and writes only files in `%APPDATA%\Wakeful` (`settings.json`, plus a temporary
+  copy while saving and a `.bad` copy of a broken file) and its own entry in
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
 Problems in those areas, or in the release files, are in scope. These are known and by design:

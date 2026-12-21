@@ -28,7 +28,7 @@ body:
       options:
         - Simulate a key press
         - Simulate a key press, only when I'm away
-        - SetThreadExecutionState (no input)
+        - Tell Windows to stay awake (SetThreadExecutionState, no input)
     validations:
       required: true
   - type: textarea

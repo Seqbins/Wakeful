@@ -4,7 +4,7 @@ using System.Runtime.Versioning;
 
 namespace Wakeful.Core;
 
-/// <summary>The two Win32 calls Wakeful needs, behind an interface so the service can be tested.</summary>
+/// <summary>The Win32 calls Wakeful needs, behind an interface so the service can be tested.</summary>
 public interface IKeepAwakeNative
 {
     /// <summary>Simulates pressing and releasing <paramref name="key"/>.</summary>

@@ -103,7 +103,7 @@ public sealed class ActivateForTests
         var store = new SettingsStore(Path.Combine(folder, "settings.json"));
         var saved = new AppSettings { Mode = KeepAwakeMode.ExecutionState, StartInactive = true };
         var clock = new FakeClock();
-        using var app = new TrayApp(store, saved, new CommandLineOptions(), instance: null, new ActiveCountdown(() => clock.Now));
+        using var app = new TrayApp(store, saved, new CommandLineOptions(), instance: null, new ActiveCountdown(() => clock.Now), new FakeStartupEntry());
         try
         {
             test(app, clock);

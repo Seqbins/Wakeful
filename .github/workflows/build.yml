@@ -2,7 +2,8 @@ name: Build
 
 on:
   push:
-    branches: ["**"]
+    # Dependabot's branches are built by their pull request, so skip the duplicate push run.
+    branches-ignore: ["dependabot/**"]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:

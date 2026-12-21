@@ -22,6 +22,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly NotifyIcon _notifyIcon;
     private readonly KeepAwakeService _service;
     private readonly ActiveCountdown _countdown;
+    private readonly IStartupEntry _startup;
     private readonly System.Windows.Forms.Timer _clockTimer;
 
     private AppSettings _saved;
@@ -39,10 +40,18 @@ internal sealed class TrayApp : ApplicationContext
     private bool _exiting;
 
     /// <param name="countdown">The "Activate for" countdown; tests pass one with a fake clock.</param>
-    public TrayApp(SettingsStore store, AppSettings saved, CommandLineOptions overrides, SingleInstance? instance, ActiveCountdown? countdown = null)
+    /// <param name="startup">The Start with Windows entry; tests pass a fake so the real one is never changed.</param>
+    public TrayApp(
+        SettingsStore store,
+        AppSettings saved,
+        CommandLineOptions overrides,
+        SingleInstance? instance,
+        ActiveCountdown? countdown = null,
+        IStartupEntry? startup = null)
     {
         _store = store;
         _countdown = countdown ?? new ActiveCountdown();
+        _startup = startup ?? new StartupRegistration();
         _saved = saved;
         _overrides = overrides;
 
@@ -128,6 +137,13 @@ internal sealed class TrayApp : ApplicationContext
     internal void ClockTickForTests() => OnClockTick();
 
     internal void ForwardArgumentsForTests(params string[] args) => HandleForwardedArguments(args);
+
+    internal void ToggleStartWithWindowsForTests() => ToggleStartWithWindows();
+
+    internal bool StartWithWindowsCheckedForTests => _startupItem.Checked;
+
+    /// <summary>The title and text of the last notification shown.</summary>
+    internal (string Title, string Text)? LastBalloonForTests { get; private set; }
 
     /// <summary>The saved settings with any command-line overrides applied.</summary>
     private AppSettings Effective => _overrides.ApplyTo(_saved);
@@ -254,7 +270,10 @@ internal sealed class TrayApp : ApplicationContext
     {
         var updated = _saved.Clone();
         updated.StartWithWindows = !updated.StartWithWindows;
-        TrySaveSettings(updated, clearOverrides: false);
+        if (TrySaveSettings(updated, clearOverrides: false) is { } error)
+        {
+            ShowBalloon("Start with Windows", error, ToolTipIcon.Warning);
+        }
     }
 
     private void ShowSettings()
@@ -323,7 +342,7 @@ internal sealed class TrayApp : ApplicationContext
         string? error = null;
         try
         {
-            StartupRegistration.Apply(_saved.StartWithWindows);
+            _startup.Apply(_saved.StartWithWindows);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
@@ -415,7 +434,7 @@ internal sealed class TrayApp : ApplicationContext
         try
         {
             // A Run entry made outside Wakeful (or before settings.json was lost) wins.
-            if (!_saved.StartWithWindows && StartupRegistration.IsEnabled())
+            if (!_saved.StartWithWindows && _startup.IsEnabled())
             {
                 _saved.StartWithWindows = true;
                 _store.Save(_saved);
@@ -424,7 +443,7 @@ internal sealed class TrayApp : ApplicationContext
             // Rewrites the entry if the exe has moved since it was made.
             if (_saved.StartWithWindows)
             {
-                StartupRegistration.Apply(true);
+                _startup.Apply(true);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
@@ -554,6 +573,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (!_exiting)
         {
+            LastBalloonForTests = (title, text);
             _notifyIcon.ShowBalloonTip(5000, title, text, icon);
         }
     }

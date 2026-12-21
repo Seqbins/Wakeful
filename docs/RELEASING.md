@@ -35,6 +35,11 @@ git push origin v0.1.0
 creating the tag starts the workflow, which adds the exe to your release after a few
 minutes. Your title, notes and pre-release setting are kept.
 
+Release tags are protected by the **Protect release tags** ruleset (*Settings → Rules →
+Rulesets*): a `v*` tag can be created but never moved or deleted, so a published version always
+points to the same code. If a release ever has to be redone, publish a new patch version
+instead, or switch the ruleset off just for that change and back on afterwards.
+
 Once a month, Dependabot opens up to two pull requests: one for GitHub Actions and one for the
 test projects' NuGet packages. Merge them when CI is green; they need no release of their own,
 since they don't change Wakeful itself.

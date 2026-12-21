@@ -12,7 +12,7 @@ Wakeful  (WinForms, net10.0-windows)
 Wakeful.Core  (net10.0, no UI, unit tested)
   CommandLineParser · SettingsStore · SettingsValidator · KeyCatalog · ActiveCountdown
   UpdateChecker ──▶ api.github.com (only when "Check for updates" is clicked)
-  KeepAwakeService ──▶ IKeepAwakeNative ──▶ SendInput / SetThreadExecutionState
+  KeepAwakeService ──▶ IKeepAwakeNative ──▶ SendInput / SetThreadExecutionState / GetLastInputInfo
 ```
 
 ## Components
@@ -34,7 +34,7 @@ Wakeful.Core  (net10.0, no UI, unit tested)
 | `AboutForm` | Version, links and the **Check for updates** button. It opens with **OK** selected, so <kbd>Enter</kbd> closes it, and closing the window cancels a check that is still running. |
 | `SettingsForm` | The dialog. It is built in code with auto-sizing layout panels, so it scales with DPI. |
 | `SingleInstance` | Holds a `Local\` named mutex. The first instance listens on a per-user named pipe (`PipeOptions.CurrentUserOnly`). Later instances send their `args` as a JSON array and exit. |
-| `StartupRegistration` | Manages the `HKCU\…\Run` value. On launch it rewrites the value if the exe has moved. |
+| `StartupRegistration` | Manages the `HKCU\…\Run` value. On launch it rewrites the value if the exe has moved. `TrayApp` reaches it through `IStartupEntry`, so tests pass a fake and never change the real Run key. |
 | `TrayIcons` | Loads the embedded `.ico` variant that matches the state and the taskbar theme (`SystemUsesLightTheme`). |
 | `Theme` | The few text and link colours Wakeful sets itself, in light and dark variants. Windows follow the app theme (`AppsUseLightTheme`) through `Application.SetColorMode(System)`, which is called again on every theme change so the palette stays in step. |
 
