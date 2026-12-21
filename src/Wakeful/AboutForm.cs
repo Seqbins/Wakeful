@@ -10,9 +10,6 @@ internal sealed class AboutForm : Form
 {
     public const string ProjectUrl = "https://github.com/Seqbins/Wakeful";
 
-    // Created on first use, so Wakeful has no network objects until the user asks for a check.
-    private static readonly Lazy<HttpClient> SharedHttp = new(() => new HttpClient());
-
     private readonly Func<CancellationToken, Task<UpdateCheckResult>> _checkForUpdates;
     private readonly CancellationTokenSource _closing = new();
     private readonly Button _checkButton = new() { Text = "Check for &updates", AutoSize = true, Anchor = AnchorStyles.Left };
@@ -25,6 +22,8 @@ internal sealed class AboutForm : Form
 
     internal string? UpdatePageForTests => _updatePage;
 
+    internal Button? OkButtonForTests { get; private set; }
+
     /// <summary>Opens a release page. Replaced in tests.</summary>
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal Action<string> OpenPage { get; set; } = Open;
@@ -32,8 +31,8 @@ internal sealed class AboutForm : Form
     /// <param name="checkForUpdates">Asks GitHub for the latest release; tests pass a fake.</param>
     public AboutForm(string settingsPath, Func<CancellationToken, Task<UpdateCheckResult>>? checkForUpdates = null)
     {
-        _checkForUpdates = checkForUpdates
-            ?? (token => new UpdateChecker(SharedHttp.Value).CheckAsync(Version, token));
+        // Each check opens its own connection and closes it when done.
+        _checkForUpdates = checkForUpdates ?? (token => UpdateChecker.CheckOnceAsync(Version, token));
 
         Text = "About Wakeful";
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -108,8 +107,12 @@ internal sealed class AboutForm : Form
         layout.Controls.Add(ok);
         AcceptButton = ok;
         CancelButton = ok;
+        OkButtonForTests = ok;
 
         Controls.Add(layout);
+
+        // Open with OK selected, so Enter closes the window instead of starting an update check.
+        ActiveControl = ok;
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)

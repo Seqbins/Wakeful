@@ -121,6 +121,14 @@ public sealed class UpdateCheckerTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => check);
     }
 
+    [Fact]
+    public void The_real_connection_never_stores_cookies()
+    {
+        using var handler = UpdateChecker.CreateHandler();
+
+        Assert.False(handler.UseCookies);
+    }
+
     [Theory]
     [InlineData("0.2.0", 0, 2, 0, null)]
     [InlineData("v1.10.3", 1, 10, 3, null)]

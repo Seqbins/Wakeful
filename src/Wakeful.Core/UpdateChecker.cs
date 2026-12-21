@@ -26,7 +26,8 @@ public sealed record UpdateCheckResult(UpdateStatus Status, string? LatestVersio
 /// <summary>
 /// Asks GitHub for the latest Wakeful release and compares it with this copy. This is the only
 /// place Wakeful goes online, and it only runs when the user clicks "Check for updates". It
-/// sends one request and downloads nothing but the release's details.
+/// sends one request and downloads nothing but the release's details. Use
+/// <see cref="CheckOnceAsync"/> so nothing stays open afterwards.
 /// </summary>
 public sealed class UpdateChecker
 {
@@ -43,6 +44,18 @@ public sealed class UpdateChecker
         ArgumentNullException.ThrowIfNull(http);
         _http = http;
     }
+
+    /// <summary>
+    /// Checks once over a connection of its own, which is closed as soon as the check ends, so
+    /// nothing is left open afterwards. Cookies are turned off: nothing is stored or sent back.
+    /// </summary>
+    public static async Task<UpdateCheckResult> CheckOnceAsync(string currentVersion, CancellationToken cancellationToken = default)
+    {
+        using var http = new HttpClient(CreateHandler(), disposeHandler: true);
+        return await new UpdateChecker(http).CheckAsync(currentVersion, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static SocketsHttpHandler CreateHandler() => new() { UseCookies = false };
 
     /// <summary>How long to wait for GitHub before giving up.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(10);

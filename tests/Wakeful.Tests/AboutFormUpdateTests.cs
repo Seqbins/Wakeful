@@ -20,6 +20,17 @@ public sealed class AboutFormUpdateTests
     });
 
     [Fact]
+    public void Opens_with_OK_selected_so_Enter_closes_it() => StaThread.Run(() =>
+    {
+        using var form = new AboutForm(SettingsPath, _ => throw new InvalidOperationException("must not check"));
+        form.Show();
+
+        Assert.Same(form.OkButtonForTests, form.ActiveControl);
+        Assert.Same(form.OkButtonForTests, form.AcceptButton);
+        form.Close();
+    });
+
+    [Fact]
     public void Shows_up_to_date() => StaThread.Run(() =>
     {
         using var form = Click(Result(UpdateStatus.UpToDate));

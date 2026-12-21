@@ -7,7 +7,7 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
 
     <!-- Overridden by CI from the git tag: dotnet publish -p:Version=1.2.3 -->
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <Product>Wakeful</Product>
     <Authors>Wakeful contributors</Authors>
     <Copyright>Copyright (c) 2026 Wakeful contributors</Copyright>
