@@ -288,16 +288,16 @@ internal sealed class TrayApp : ApplicationContext
 
         var updated = _saved.Clone();
         updated.StartWithWindows = enable;
-        var error = TrySaveSettings(updated, clearOverrides: false);
+        var problem = TrySaveSettings(updated, clearOverrides: false).Problem;
         if (_saved.StartWithWindows == enable)
         {
             // Otherwise saving an open Settings window would put the old value back.
             _settingsForm?.UpdateStartWithWindows(enable);
         }
 
-        if (error is not null)
+        if (problem is not null)
         {
-            ShowBalloon("Start with Windows", error, ToolTipIcon.Warning);
+            ShowBalloon("Start with Windows", problem, ToolTipIcon.Warning);
         }
     }
 
@@ -365,15 +365,15 @@ internal sealed class TrayApp : ApplicationContext
     }
 
     /// <summary>
-    /// Saves <paramref name="settings"/> and applies them at once. Returns an error message,
-    /// or null on success. Saving from the dialog replaces any command-line overrides.
+    /// Saves <paramref name="settings"/> and applies them at once. Saving from the dialog replaces
+    /// any command-line overrides.
     /// </summary>
-    private string? TrySaveSettings(AppSettings settings, bool clearOverrides)
+    private SaveResult TrySaveSettings(AppSettings settings, bool clearOverrides)
     {
         var errors = SettingsValidator.Validate(settings);
         if (errors.Count > 0)
         {
-            return string.Join(Environment.NewLine, errors);
+            return new SaveResult(false, string.Join(Environment.NewLine, errors));
         }
 
         try
@@ -382,7 +382,7 @@ internal sealed class TrayApp : ApplicationContext
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return $"The settings could not be saved to {_store.FilePath}: {ex.Message}";
+            return new SaveResult(false, $"The settings could not be saved to {_store.FilePath}: {ex.Message}");
         }
 
         _saved = SettingsValidator.Normalize(settings);
@@ -391,19 +391,19 @@ internal sealed class TrayApp : ApplicationContext
             _overrides = _overrides with { IntervalSeconds = null, Key = null, Mode = null };
         }
 
-        string? error = null;
+        string? problem = null;
         try
         {
             _startup.Apply(_saved.StartWithWindows);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            error = $"The settings were saved, but Start with Windows could not be changed: {ex.Message}";
+            problem = $"The settings were saved, but Start with Windows could not be changed: {ex.Message}";
         }
 
         TryRun(() => _service.Configure(KeepAwakeOptions.FromSettings(Effective)), "The new settings could not be applied");
         UpdateUi();
-        return error;
+        return new SaveResult(true, problem);
     }
 
     /// <summary>Arguments from a second copy of Wakeful that was started while this one runs.</summary>

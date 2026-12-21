@@ -114,7 +114,7 @@ the last time you entered until Wakeful exits.
 | Mode | Simulate key press | Or *SetThreadExecutionState*. See [How it works](#how-it-works). |
 | Only press keys when I'm away | Off | Key-press mode only. No presses while you use the mouse or keyboard. Once you have been idle for the set time, Wakeful presses at once and then every interval. |
 | …after *N* seconds without input | `20` | From 1 to 3600. Windows then never sees more than the larger of this and the interval without input, so keep both below the timeout you want to beat. |
-| Start with Windows | Off | Adds `Wakeful` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. |
+| Start with Windows | Off | Adds `Wakeful` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If you turn Wakeful off under **Startup apps** in Task Manager, it won't start with Windows even though this still shows as on. Turn it back on in Task Manager. |
 | Start inactive | Off | Wakeful starts with the empty cup, so you turn it on when you need it. |
 
 Saving the settings applies them straight away. Wakeful checks your input first: it rejects
@@ -234,9 +234,10 @@ an app to say "don't sleep right now", and it is what video players use.
 
 ## Build from source
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Windows
-is needed to *run* the app. The project also builds on Linux and macOS, where the core tests
-run too; the UI tests, which open the real windows, run only on Windows.
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), even if you have a
+newer one: `global.json` keeps the build on .NET 10. Windows is needed to *run* the app. The
+project also builds on Linux and macOS, where the core tests run too; the UI tests, which open
+the real windows, run only on Windows.
 
 ```powershell
 git clone https://github.com/Seqbins/Wakeful.git

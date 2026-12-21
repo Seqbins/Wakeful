@@ -32,6 +32,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # global.json keeps the build on .NET 10: GitHub's machines also have newer SDKs, and the
+      # SDK decides which .NET 10 runtime goes into the exe.
+      - name: Show the .NET SDK in use
+        run: dotnet --version
+
       - name: Work out the version
         id: version
         shell: pwsh
@@ -61,6 +66,12 @@ jobs:
           -p:PublishSingleFile=true
           -p:Version=${{ steps.version.outputs.version }}
           --output artifacts/publish
+
+      # The exe includes the .NET runtime, so a release must not carry an outdated one. Other builds
+      # only get a warning, since a new .NET version can take a few hours to reach setup-dotnet.
+      - name: Check the included .NET version
+        shell: pwsh
+        run: ./.github/scripts/runtime-check.ps1 -Required:($env:GITHUB_REF -like 'refs/tags/v*')
 
       # Runs the real exe: tray start-up, the keep-awake timer with "only when idle", argument
       # forwarding to the running instance, a mode switch, and a clean exit through --exit-after.

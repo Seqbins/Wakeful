@@ -55,6 +55,12 @@ always builds with the newest .NET 10. GitHub pauses scheduled workflows after 6
 activity in the repository; merging Dependabot's pull requests counts as activity, and GitHub
 emails you if it does pause the check.
 
+The SDK decides which .NET 10 runtime goes into the exe, and GitHub's build machines have newer
+SDKs too, so `global.json` keeps the build on the newest .NET 10 SDK. A release build also stops
+if the exe doesn't include the newest .NET 10, which can happen in the first hours after Microsoft
+publishes one. The release then has no exe yet: re-run the failed job a few hours later (*Actions
+→ the run → Re-run failed jobs*). Your title and notes stay as they are.
+
 Before you tag a release:
 
 1. Make sure `dotnet test` passes and the app runs on a real Windows machine. Toggle it, open

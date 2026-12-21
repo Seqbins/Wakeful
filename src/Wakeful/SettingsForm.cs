@@ -4,6 +4,14 @@ using Wakeful.Core;
 
 namespace Wakeful;
 
+/// <summary>How saving the settings went.</summary>
+/// <param name="Saved">True when the settings were saved, even if something else went wrong.</param>
+/// <param name="Problem">What to tell the user, or null when everything worked.</param>
+internal sealed record SaveResult(bool Saved, string? Problem)
+{
+    public static SaveResult Ok { get; } = new(true, null);
+}
+
 /// <summary>
 /// The settings dialog. Built in code (no designer file) with auto-sizing layout panels so it
 /// scales cleanly at any DPI. Save validates, then hands the settings to the tray app, which saves
@@ -12,7 +20,7 @@ namespace Wakeful;
 /// </summary>
 internal sealed class SettingsForm : Form
 {
-    private readonly Func<AppSettings, string?> _save;
+    private readonly Func<AppSettings, SaveResult> _save;
 
     private readonly SecondsBox _interval = new(AppSettings.MinIntervalSeconds, AppSettings.MaxIntervalSeconds, SettingsValidator.TryParseInterval);
     private readonly RadioButton _modeKey = new() { Text = "&Simulate a key press (SendInput)", AutoSize = true };
@@ -50,6 +58,11 @@ internal sealed class SettingsForm : Form
             MessageBoxIcon.Warning,
             MessageBoxDefaultButton.Button2) == DialogResult.Yes;
 
+    /// <summary>Shows why saving failed or only partly worked. Replaced in tests.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal Action<IWin32Window, string> ShowProblem { get; set; } = (owner, problem) =>
+        MessageBox.Show(owner, problem, "Wakeful", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
     internal Button SaveButtonForTests => _ok;
 
     internal Button CancelButtonForTests => _cancel;
@@ -68,9 +81,9 @@ internal sealed class SettingsForm : Form
 
     internal Button CaptureButtonForTests => _capture;
 
-    internal void CancelCaptureForTests() => EndCapture(null);
+    internal bool IsCapturingForTests => _capturing;
 
-    public SettingsForm(AppSettings current, string settingsPath, Func<AppSettings, string?> save)
+    public SettingsForm(AppSettings current, string settingsPath, Func<AppSettings, SaveResult> save)
     {
         _save = save;
 
@@ -92,10 +105,9 @@ internal sealed class SettingsForm : Form
 
         BuildLayout(settingsPath);
         LoadValues(current);
-        _initialState = CurrentState();
-        _initialStartWithWindows = _startWithWindows.Checked;
+        RememberAsSaved();
 
-        _modeKey.CheckedChanged += (_, _) => UpdateEnabledControls();
+        _modeKey.CheckedChanged += (_, _) => OnModeChanged();
         _onlyWhenIdle.CheckedChanged += (_, _) => UpdateEnabledControls();
         _interval.ValueChanged += (_, _) => UpdateIdleHint();
         _idle.ValueChanged += (_, _) => UpdateIdleHint();
@@ -279,6 +291,13 @@ internal sealed class SettingsForm : Form
         UpdateEnabledControls();
     }
 
+    /// <summary>Makes the values shown the ones that later changes are compared with.</summary>
+    private void RememberAsSaved()
+    {
+        _initialState = CurrentState();
+        _initialStartWithWindows = _startWithWindows.Checked;
+    }
+
     /// <summary>
     /// What the user can change, as text, to tell whether anything was changed. Start with Windows
     /// is compared on its own, because the tray menu can change it while this window is open.
@@ -341,7 +360,7 @@ internal sealed class SettingsForm : Form
     {
         _capturing = false;
         _ok.Enabled = true;
-        UpdateEnabledControls(); // the mode may have been switched while capturing
+        UpdateEnabledControls();
 
         if (key is { } captured)
         {
@@ -353,7 +372,20 @@ internal sealed class SettingsForm : Form
             UpdateKeyHint();
         }
 
-        _capture.Focus();
+        if (_capture.Enabled)
+        {
+            _capture.Focus();
+        }
+    }
+
+    private void OnModeChanged()
+    {
+        if (_capturing && !_modeKey.Checked)
+        {
+            EndCapture(null); // the no-input mode has no key to choose
+        }
+
+        UpdateEnabledControls();
     }
 
     private void UpdateEnabledControls()
@@ -466,10 +498,16 @@ internal sealed class SettingsForm : Form
             StartInactive = _startInactive.Checked,
         };
 
-        var error = _save(settings);
-        if (error is not null)
+        var result = _save(settings);
+        if (result.Problem is not null)
         {
-            MessageBox.Show(this, error, "Wakeful", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (result.Saved)
+            {
+                // Closing the window now must not ask about changes that are already saved.
+                RememberAsSaved();
+            }
+
+            ShowProblem(this, result.Problem);
             return;
         }
 

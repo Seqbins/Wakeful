@@ -18,7 +18,7 @@ public sealed class SettingsFormTests
     [MemberData(nameof(Variants))]
     public void Opens_without_errors(AppSettings settings) => StaThread.Run(() =>
     {
-        using var form = new SettingsForm(settings, SettingsPath, _ => null);
+        using var form = new SettingsForm(settings, SettingsPath, _ => SaveResult.Ok);
         form.Show();
         form.Close();
     });
@@ -30,7 +30,7 @@ public sealed class SettingsFormTests
         StaThread.Run(() =>
         {
             var initial = new AppSettings { IntervalSeconds = 30, OnlyWhenIdle = true, IdleSeconds = 25 };
-            using var form = new SettingsForm(initial, SettingsPath, s => { saved = s; return null; });
+            using var form = new SettingsForm(initial, SettingsPath, s => { saved = s; return SaveResult.Ok; });
             form.Show();
             form.SaveButtonForTests.PerformClick();
             Assert.False(form.Visible);
@@ -92,7 +92,7 @@ public sealed class SettingsFormTests
         var saveCalled = false;
         StaThread.Run(() =>
         {
-            using var form = new SettingsForm(new AppSettings(), SettingsPath, _ => { saveCalled = true; return null; });
+            using var form = new SettingsForm(new AppSettings(), SettingsPath, _ => { saveCalled = true; return SaveResult.Ok; });
             form.Show();
             form.IntervalBoxForTests.Text = "5000"; // as if typed: NumericUpDown clamps it to 3600
 
@@ -106,25 +106,50 @@ public sealed class SettingsFormTests
     }
 
     [Fact]
-    public void Switching_to_the_no_input_mode_while_capturing_leaves_the_key_box_off() => StaThread.Run(() =>
+    public void Switching_to_the_no_input_mode_cancels_a_key_capture() => StaThread.Run(() =>
     {
-        using var form = new SettingsForm(new AppSettings(), SettingsPath, _ => null);
+        using var form = new SettingsForm(new AppSettings(), SettingsPath, _ => SaveResult.Ok);
         form.Show();
-
         form.CaptureButtonForTests.PerformClick();
-        form.NoInputModeForTests.Checked = true;
-        form.CancelCaptureForTests();
+        Assert.True(form.IsCapturingForTests);
 
+        form.NoInputModeForTests.Checked = true;
+
+        Assert.False(form.IsCapturingForTests);
         Assert.False(form.KeyBoxForTests.Enabled);
         Assert.False(form.CaptureButtonForTests.Enabled);
         Assert.True(form.SaveButtonForTests.Enabled);
+        Assert.Equal("F15", form.KeyBoxForTests.Text); // the key chosen before is kept
         form.CloseWithoutPrompt();
+    });
+
+    [Theory]
+    [InlineData(true, 0)] // saved, but e.g. Start with Windows could not be changed
+    [InlineData(false, 1)] // not saved, so closing still asks
+    public void Closing_after_a_problem_only_asks_about_changes_that_were_not_saved(bool saved, int expectedQuestions) => StaThread.Run(() =>
+    {
+        var asked = 0;
+        var problems = new List<string>();
+        using var form = new SettingsForm(new AppSettings(), SettingsPath, _ => new SaveResult(saved, "a problem"));
+        form.ConfirmDiscard = _ => { asked++; return true; };
+        form.ShowProblem = (_, problem) => problems.Add(problem);
+        form.Show();
+        form.StartWithWindowsForTests.Checked = true;
+        form.OnlyWhenIdleForTests.Checked = true;
+
+        form.SaveButtonForTests.PerformClick();
+        Assert.Equal(["a problem"], problems);
+        Assert.True(form.Visible);
+
+        form.CancelButtonForTests.PerformClick();
+        Assert.Equal(expectedQuestions, asked);
+        Assert.False(form.Visible);
     });
 
     [Fact]
     public void Tab_reaches_Save_before_Cancel() => StaThread.Run(() =>
     {
-        using var form = new SettingsForm(new AppSettings(), SettingsPath, _ => null);
+        using var form = new SettingsForm(new AppSettings(), SettingsPath, _ => SaveResult.Ok);
         form.Show();
 
         Assert.True(form.SaveButtonForTests.TabIndex < form.CancelButtonForTests.TabIndex);
