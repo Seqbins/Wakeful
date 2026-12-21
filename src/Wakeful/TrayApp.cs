@@ -55,6 +55,9 @@ internal sealed class TrayApp : ApplicationContext
         _saved = saved;
         _overrides = overrides;
 
+        // No settings file yet means Wakeful has never run here (checked before anything saves one).
+        var firstRun = !File.Exists(store.FilePath) && store.LastLoadError is null;
+
         // Creating the first control installs the WinForms synchronization context.
         _menu = new ContextMenuStrip();
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
@@ -117,6 +120,10 @@ internal sealed class TrayApp : ApplicationContext
         if (store.LastLoadError is { } loadError)
         {
             ShowBalloon("Settings were reset", loadError, ToolTipIcon.Warning);
+        }
+        else if (firstRun)
+        {
+            ShowFirstRunTip();
         }
 
         instance?.Listen(args => _ui.Post(_ => HandleForwardedArguments(args), null));
@@ -417,16 +424,47 @@ internal sealed class TrayApp : ApplicationContext
 
         if (_countdown.HasEnded)
         {
-            // Time's up: the same as turning Wakeful off by hand.
+            // Time's up: the same as turning Wakeful off by hand, plus a notice so that the PC
+            // going to sleep later is no surprise.
+            var duration = _countdown.Duration;
             _countdown.Cancel();
             TryRun(_service.Stop, "Wakeful could not change state");
             UpdateClockTimer();
             UpdateUi();
+            if (!_service.IsActive)
+            {
+                ShowBalloon("Wakeful is now inactive", ActiveCountdown.FormatTimeUp(duration), ToolTipIcon.Info);
+            }
+
             return;
         }
 
         UpdateActiveItemText();
         UpdateTooltip();
+    }
+
+    /// <summary>
+    /// Windows 11 hides new tray icons under the ^ button, so on the very first run say where
+    /// Wakeful went. Saving the settings file now means the tip is shown only once.
+    /// </summary>
+    private void ShowFirstRunTip()
+    {
+        try
+        {
+            if (!File.Exists(_store.FilePath))
+            {
+                _store.Save(_saved);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // The tip then shows again next time, which is harmless.
+        }
+
+        ShowBalloon(
+            "Wakeful is running in the tray",
+            "Double-click the cup to turn it on or off. Tip: drag the cup out of the ^ menu so it's always visible.",
+            ToolTipIcon.Info);
     }
 
     private void SyncStartupEntry()

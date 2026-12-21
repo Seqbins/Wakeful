@@ -18,8 +18,10 @@ for the exe, which `gh attestation verify Wakeful.exe --repo Seqbins/Wakeful` ch
 
 Versions follow [semantic versioning](https://semver.org/): a fix bumps the patch number
 (`0.3.0` → `0.3.1`), a new feature the minor number (`0.2.0` → `0.3.0`), and a change that
-breaks the settings file or the command line the major number. Builds that aren't from a tag
-are versioned `0.0.0-ci.N`.
+breaks the settings file or the command line the major number. The version comes only from
+the tag: CI builds from branches are versioned `0.0.0-ci.N`, and builds made on your own PC
+`0.0.0-dev` (set in `Directory.Build.props`, which never needs changing). Check for updates
+calls both of those test builds.
 
 There are two ways to make a release.
 
@@ -44,11 +46,19 @@ Once a month, Dependabot opens up to two pull requests: one for GitHub Actions a
 test projects' NuGet packages. Merge them when CI is green; they need no release of their own,
 since they don't change Wakeful itself.
 
+On the 20th of each month, the [.NET security check](../.github/workflows/dotnet-check.yml)
+compares Microsoft's .NET 10 release list with the date of the latest Wakeful release. Because
+the exe includes the .NET runtime, a .NET security fix only reaches users through a new Wakeful
+release. While such fixes are waiting, the check keeps one issue open, titled *Maintenance
+release suggested*, and lists them. Publishing any release closes it on the next run, since CI
+always builds with the newest .NET 10. GitHub pauses scheduled workflows after 60 days without
+activity in the repository; merging Dependabot's pull requests counts as activity, and GitHub
+emails you if it does pause the check.
+
 Before you tag a release:
 
 1. Make sure `dotnet test` passes and the app runs on a real Windows machine. Toggle it, open
    Settings, capture a key, switch the mode, try **Activate for**, click **Check for updates**
    in About, and exit.
-2. Set `<Version>` in `Directory.Build.props` to the new version, so local builds match.
-3. Check that the `RepositoryUrl` in `Directory.Build.props`, the link in `AboutForm` and the
+2. Check that the `RepositoryUrl` in `Directory.Build.props`, the link in `AboutForm` and the
    URLs in `UpdateChecker` point to the right repository.

@@ -9,6 +9,25 @@ public sealed class ActiveCountdownTests
 
     private ActiveCountdown NewCountdown() => new(() => _now);
 
+    [Theory]
+    [InlineData(60, "Your 1 hour is up. Double-click the cup to turn it on again.")]
+    [InlineData(1, "Your 1 minute is up. Double-click the cup to turn it on again.")]
+    [InlineData(30, "Your 30 minutes are up. Double-click the cup to turn it on again.")]
+    [InlineData(120, "Your 2 hours are up. Double-click the cup to turn it on again.")]
+    [InlineData(90, "Your 1 h 30 min are up. Double-click the cup to turn it on again.")]
+    public void Formats_the_time_up_notice(int minutes, string expected) =>
+        Assert.Equal(expected, ActiveCountdown.FormatTimeUp(TimeSpan.FromMinutes(minutes)));
+
+    [Fact]
+    public void Remembers_the_duration_it_was_started_with()
+    {
+        var countdown = new ActiveCountdown(() => 0);
+        countdown.Start(TimeSpan.FromHours(2));
+        countdown.Cancel();
+
+        Assert.Equal(TimeSpan.FromHours(2), countdown.Duration);
+    }
+
     [Fact]
     public void Is_not_running_until_started()
     {

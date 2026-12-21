@@ -10,10 +10,14 @@ public readonly record struct ReleaseVersion(int Major, int Minor, int Patch, st
     : IComparable<ReleaseVersion>
 {
     /// <summary>
-    /// A build made by CI from a branch rather than a release tag (<c>0.0.0-ci.N</c>). Its number
-    /// says nothing about which release it is newer or older than.
+    /// A build that isn't from a release tag: made by CI from a branch (<c>0.0.0-ci.N</c>) or on
+    /// a developer's own PC (<c>0.0.0-dev</c>). Its number says nothing about which release it is
+    /// newer or older than.
     /// </summary>
-    public bool IsTestBuild => PreRelease?.StartsWith("ci.", StringComparison.OrdinalIgnoreCase) == true;
+    public bool IsTestBuild =>
+        PreRelease is { } tag
+        && (tag.StartsWith("ci.", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(tag, "dev", StringComparison.OrdinalIgnoreCase));
 
     public static bool operator <(ReleaseVersion left, ReleaseVersion right) => left.CompareTo(right) < 0;
 

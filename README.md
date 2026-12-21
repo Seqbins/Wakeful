@@ -35,7 +35,7 @@ Caffeine.
 - **Tray-only app.** It has no main window. Double-click the icon to switch between Active and Inactive. It starts Active.
 - **A key press every *N* seconds.** While active, it sends one simulated key press (key down and key up) through the Win32 `SendInput` API. The default is **F15** every **59 s**.
 - **Only when you're away (optional).** Wakeful can hold off while you use the mouse or keyboard and start pressing once you've been idle for a set time, so nothing reaches your game or app while you're at the PC.
-- **Activate for a set time.** Turn Wakeful on for 15 minutes to 4 hours, or a custom time up to 24 hours, from the tray menu. When the time is up, it turns itself off and stays in the tray.
+- **Activate for a set time.** Turn Wakeful on for 15 minutes to 4 hours, or a custom time up to 24 hours, from the tray menu. When the time is up, it turns itself off, tells you with a notification, and stays in the tray.
 - **No-input mode.** You can use `SetThreadExecutionState` instead and send no input at all.
 - **Safe key choices.** The dropdown offers F13–F24, Shift and Scroll Lock, or you can capture any key. Keys with side effects are refused: Windows, Sleep, media and volume keys, and mouse buttons. Lock keys such as Scroll Lock are pressed twice, so their on/off state ends where it started.
 - **Light and dark themes.** A full, steaming cup means Active and an empty cup means Inactive, with icons for light and dark taskbars. Wakeful's windows follow your Windows app theme (dark mode needs Windows 11).
@@ -55,13 +55,16 @@ Caffeine.
    ```powershell
    Get-FileHash .\Wakeful.exe -Algorithm SHA256
    ```
-   Releases from 0.3.2 on also carry a signed build attestation, which proves the exe was built
+   Releases from 0.4.0 on also carry a signed build attestation, which proves the exe was built
    by this repository's GitHub Actions workflow and shows from which commit. With the
    [GitHub CLI](https://cli.github.com/) installed:
    ```powershell
    gh attestation verify .\Wakeful.exe --repo Seqbins/Wakeful
    ```
 3. Put the exe anywhere you like, such as `%LOCALAPPDATA%\Programs\Wakeful\`, and run it.
+   Wakeful has no window: it appears as a cup in the tray. Windows 11 may hide it under the
+   **^** button at first, so the first run shows a short tip. Drag the cup out of the **^**
+   menu to keep it visible.
 
 **To see if there's a new version**, open **About** and click **Check for updates**. If one is
 available, **Download** opens its release page.
@@ -94,8 +97,9 @@ the last time you entered until Wakeful exits.
 - The **Active** item and the tooltip show the time left, such as *Active (42 min left)*.
 - The countdown runs in real time, including while *paused while you use the PC* with the
   "only when I'm away" setting. That setting still decides whether keys are pressed.
-- When the time is up, Wakeful switches to **Inactive** and stays in the tray. Double-click the
-  cup to turn it on again. (`--exit-after` is different: it quits Wakeful.)
+- When the time is up, Wakeful switches to **Inactive**, shows a notification such as *Your
+  1 hour is up*, and stays in the tray. Double-click the cup to turn it on again.
+  (`--exit-after` is different: it quits Wakeful.)
 - Choosing another time restarts the countdown. Turning Wakeful on or off yourself (double-click,
   **Active**, or `--startoff`) ends it, and turning it on again has no timer.
 - Nothing about **Activate for** is saved to `settings.json`. It's a one-off, so the countdown

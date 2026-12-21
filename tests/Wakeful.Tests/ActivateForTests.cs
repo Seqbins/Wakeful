@@ -51,6 +51,24 @@ public sealed class ActivateForTests
         Assert.False(app.ClockRunningForTests);
         Assert.Equal("&Active", ActiveItem(app).Text);
         Assert.StartsWith("Wakeful: Inactive", app.TooltipForTests, StringComparison.Ordinal);
+        Assert.Equal(
+            ("Wakeful is now inactive", "Your 15 minutes are up. Double-click the cup to turn it on again."),
+            app.LastBalloonForTests);
+    });
+
+    [Fact]
+    public void The_time_up_notice_shows_once() => WithApp((app, clock) =>
+    {
+        app.ActivateForForTests(TimeSpan.FromHours(1));
+        clock.Advance(TimeSpan.FromHours(1));
+        app.ClockTickForTests();
+        Assert.Equal("Wakeful is now inactive", app.LastBalloonForTests?.Title);
+
+        app.ForwardArgumentsForTests(); // any later notice replaces it
+        clock.Advance(TimeSpan.FromHours(1));
+        app.ClockTickForTests();
+
+        Assert.Equal("Wakeful is already running", app.LastBalloonForTests?.Title);
     });
 
     [Fact]
@@ -73,6 +91,7 @@ public sealed class ActivateForTests
         Assert.False(app.IsActiveForTests);
         Assert.False(app.ClockRunningForTests);
         Assert.Equal("&Active", ActiveItem(app).Text);
+        Assert.NotEqual("Wakeful is now inactive", app.LastBalloonForTests?.Title); // you did it yourself
 
         app.ToggleActiveForTests(); // on again: "until I turn it off"
         clock.Advance(TimeSpan.FromHours(2));

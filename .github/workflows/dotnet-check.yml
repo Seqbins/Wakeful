@@ -1,0 +1,26 @@
+name: .NET security check
+
+# Once a month, after Microsoft's usual Patch Tuesday, check whether .NET 10 security updates
+# came out after Wakeful's latest release. Keeps one open issue while they are waiting and
+# closes it after the next release. See .github/scripts/dotnet-check.sh.
+on:
+  schedule:
+    - cron: "23 7 20 * *" # 07:23 UTC on the 20th of each month
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    name: Check for .NET 10 security updates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compare with the latest Wakeful release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bash .github/scripts/dotnet-check.sh

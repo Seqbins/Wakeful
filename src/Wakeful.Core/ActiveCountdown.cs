@@ -41,6 +41,9 @@ public sealed class ActiveCountdown
 
     public bool IsRunning { get; private set; }
 
+    /// <summary>The length of the last countdown started, e.g. 1 hour.</summary>
+    public TimeSpan Duration { get; private set; }
+
     /// <summary>Time left, or zero when no countdown is running.</summary>
     public TimeSpan Remaining =>
         IsRunning ? TimeSpan.FromMilliseconds(Math.Max(0, _endMs - _clockMs())) : TimeSpan.Zero;
@@ -57,6 +60,7 @@ public sealed class ActiveCountdown
         }
 
         _endMs = _clockMs() + (long)duration.TotalMilliseconds;
+        Duration = duration;
         IsRunning = true;
     }
 
@@ -116,6 +120,17 @@ public sealed class ActiveCountdown
         return minutes == 0
             ? Plural(hours, "hour")
             : string.Create(CultureInfo.CurrentCulture, $"{hours} h {minutes} min");
+    }
+
+    /// <summary>
+    /// The notice shown when a countdown ends, e.g. "Your 1 hour is up. Double-click the cup to
+    /// turn it on again."
+    /// </summary>
+    public static string FormatTimeUp(TimeSpan duration)
+    {
+        var text = FormatDuration(duration);
+        var verb = text is "1 hour" or "1 minute" ? "is" : "are";
+        return $"Your {text} {verb} up. Double-click the cup to turn it on again.";
     }
 
     /// <summary>

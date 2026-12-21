@@ -31,6 +31,6 @@ Problems in those areas, or in the release files, are in scope. These are known 
 
 - The simulated key press reaches the app that has focus. This is how key-press mode works;
   see [How it works](https://github.com/Seqbins/Wakeful/blob/main/README.md#how-it-works).
-- Windows SmartScreen warns about the exe because it isn't code-signed. Releases from 0.3.2 on
+- Windows SmartScreen warns about the exe because it isn't code-signed. Releases from 0.4.0 on
   have a [build attestation](https://github.com/Seqbins/Wakeful/blob/main/README.md#install)
   that proves where they were built.

@@ -15,6 +15,7 @@ public sealed class UpdateCheckerTests
     [InlineData("0.3.0-beta", "v0.3.0", UpdateStatus.UpdateAvailable)]
     [InlineData("0.0.0-ci.12", "v0.2.0", UpdateStatus.TestBuild)]
     [InlineData("dev", "v0.2.0", UpdateStatus.TestBuild)]
+    [InlineData("0.0.0-dev", "v0.3.1", UpdateStatus.TestBuild)] // built on a developer's own PC
     public async Task Compares_this_version_with_the_latest_release(string current, string tag, UpdateStatus expected)
     {
         var checker = Checker(Json(HttpStatusCode.OK, $$"""{ "tag_name": "{{tag}}", "html_url": "https://github.com/Seqbins/Wakeful/releases/tag/{{tag}}" }"""));
@@ -170,9 +171,11 @@ public sealed class UpdateCheckerTests
     }
 
     [Fact]
-    public void Only_CI_builds_are_test_builds()
+    public void Only_CI_and_local_builds_are_test_builds()
     {
         Assert.True(ReleaseVersion.TryParse("0.0.0-ci.12", out var ci) && ci.IsTestBuild);
+        Assert.True(ReleaseVersion.TryParse("0.0.0-dev", out var dev) && dev.IsTestBuild);
+        Assert.True(ReleaseVersion.TryParse("1.0.0-developer-preview", out var preview) && !preview.IsTestBuild);
         Assert.True(ReleaseVersion.TryParse("0.3.0-beta", out var beta) && !beta.IsTestBuild);
         Assert.True(ReleaseVersion.TryParse("0.3.0", out var release) && !release.IsTestBuild);
     }
