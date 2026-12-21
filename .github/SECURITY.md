@@ -3,8 +3,8 @@
 ## Supported versions
 
 Only the [latest release](https://github.com/Seqbins/Wakeful/releases/latest) gets fixes. To
-update, see [Install](../README.md#install) in the README; **About → Check for updates** tells
-you when a new version is out.
+update, see [Install](https://github.com/Seqbins/Wakeful/blob/main/README.md#install) in the
+README. **About → Check for updates** tells you when a new version is out.
 
 ## Reporting a vulnerability
 
@@ -29,6 +29,7 @@ Wakeful is a small tray app with very little exposed to the outside:
 Problems in those areas, or in the release files, are in scope. These are known and by design:
 
 - The simulated key press reaches the app that has focus. This is how key-press mode works;
-  see [How it works](../README.md#how-it-works).
-- Windows SmartScreen warns about the exe because it isn't code-signed. Each release has a
-  [build attestation](../README.md#install) that proves where it was built.
+  see [How it works](https://github.com/Seqbins/Wakeful/blob/main/README.md#how-it-works).
+- Windows SmartScreen warns about the exe because it isn't code-signed. Releases from 0.3.2 on
+  have a [build attestation](https://github.com/Seqbins/Wakeful/blob/main/README.md#install)
+  that proves where they were built.
