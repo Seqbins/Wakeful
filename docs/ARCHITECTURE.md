@@ -5,12 +5,12 @@ Wakeful has two projects. `Wakeful.Core` holds everything that can be tested wit
 
 ```text
 Wakeful  (WinForms, net10.0-windows)
-  Program ──▶ SingleInstance ──▶ TrayApp ◀──▶ SettingsForm / AboutForm
+  Program ──▶ SingleInstance ──▶ TrayApp ◀──▶ SettingsForm / AboutForm / CustomDurationForm
                   ▲                 │
   second launch ──┘ named pipe      │ uses
                                     ▼
 Wakeful.Core  (net10.0, no UI, unit tested)
-  CommandLineParser · SettingsStore · SettingsValidator · KeyCatalog
+  CommandLineParser · SettingsStore · SettingsValidator · KeyCatalog · ActiveCountdown
   KeepAwakeService ──▶ IKeepAwakeNative ──▶ SendInput / SetThreadExecutionState
 ```
 
@@ -18,14 +18,16 @@ Wakeful.Core  (net10.0, no UI, unit tested)
 
 | Type | Responsibility |
 | --- | --- |
-| `AppSettings` | The five user settings and their defaults: 59 s, F15, key-press mode, not at startup, start active. |
+| `AppSettings` | The user settings and their defaults: 59 s, F15, key-press mode, keys pressed even while you use the PC (20 s idle time when that is turned on), not at startup, start active, and 90 minutes as the last custom "Activate for" time. |
 | `SettingsValidator` | Range checks for the interval and checks for the key and mode. `Normalize` replaces bad values with defaults. |
 | `KeyCatalog` | Maps names to virtual-key codes (`F15` ↔ `0x7E`), lists the safe keys, and refuses keys with side effects (Win, Sleep, media and volume keys, mouse buttons). |
 | `SettingsStore` | Reads and writes JSON at `%APPDATA%\Wakeful\settings.json`. It writes atomically through a temporary file and survives a corrupt file. |
 | `CommandLineParser` | Turns `args` into `CommandLineOptions`, which are session-only overrides. |
 | `KeepAwakeService` | Owns the timer. In key mode each tick sends a key press. With "only when idle" it ticks every second instead, and presses only after the user has been idle for the set time, then every interval; it tells its own presses apart from the user's input by remembering when it pressed. In STES mode it sets the execution state on start, renews it each tick and clears it on stop or dispose. |
+| `ActiveCountdown` | The "Activate for" countdown, its presets, and parsing and display of durations. It counts on `Environment.TickCount64`, which keeps running while the PC sleeps and ignores changes to the clock. Tests pass a fake clock. |
 | `WindowsKeepAwakeNative` | The P/Invoke layer behind `IKeepAwakeNative`. Tests replace it with a fake. |
-| `TrayApp` | An `ApplicationContext` that owns the `NotifyIcon` and menu, merges saved settings with overrides, and applies changes at once. |
+| `TrayApp` | An `ApplicationContext` that owns the `NotifyIcon` and menu, merges saved settings with overrides, and applies changes at once. A one-second WinForms timer drives `--exit-after` and the "Activate for" countdown. Any switch to Inactive ends the countdown. |
+| `CustomDurationForm` | The **Activate for → Custom…** window. It checks the hours and minutes as you type and explains what is wrong instead of changing the numbers. |
 | `SettingsForm` | The dialog. It is built in code with auto-sizing layout panels, so it scales with DPI. |
 | `SingleInstance` | Holds a `Local\` named mutex. The first instance listens on a per-user named pipe (`PipeOptions.CurrentUserOnly`). Later instances send their `args` as a JSON array and exit. |
 | `StartupRegistration` | Manages the `HKCU\…\Run` value. On launch it rewrites the value if the exe has moved. |

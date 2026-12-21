@@ -45,6 +45,7 @@ public sealed class SettingsStoreTests : IDisposable
             IdleSeconds = 45,
             StartWithWindows = true,
             StartInactive = true,
+            CustomActivateMinutes = 45,
         };
 
         store.Save(original);
@@ -93,13 +94,14 @@ public sealed class SettingsStoreTests : IDisposable
     public void Load_replaces_out_of_range_values_with_defaults()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, """{ "intervalSeconds": 99999, "key": "NotAKey", "idleSeconds": 0, "startInactive": true }""");
+        File.WriteAllText(FilePath, """{ "intervalSeconds": 99999, "key": "NotAKey", "idleSeconds": 0, "customActivateMinutes": 5000, "startInactive": true }""");
 
         var settings = new SettingsStore(FilePath).Load();
 
         Assert.Equal(AppSettings.DefaultIntervalSeconds, settings.IntervalSeconds);
         Assert.Equal(AppSettings.DefaultIdleSeconds, settings.IdleSeconds);
         Assert.Equal(AppSettings.DefaultKey, settings.Key);
+        Assert.Equal(AppSettings.DefaultCustomActivateMinutes, settings.CustomActivateMinutes);
         Assert.True(settings.StartInactive);
     }
 
@@ -144,6 +146,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal("Shift", settings.Key);
         Assert.False(settings.OnlyWhenIdle);
         Assert.Equal(20, settings.IdleSeconds);
+        Assert.Equal(90, settings.CustomActivateMinutes);
     }
 
     [Theory]

@@ -21,7 +21,8 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem _startupItem;
     private readonly NotifyIcon _notifyIcon;
     private readonly KeepAwakeService _service;
-    private readonly System.Windows.Forms.Timer _exitTimer;
+    private readonly ActiveCountdown _countdown;
+    private readonly System.Windows.Forms.Timer _clockTimer;
 
     private AppSettings _saved;
     private CommandLineOptions _overrides;
@@ -29,11 +30,14 @@ internal sealed class TrayApp : ApplicationContext
     private DateTime _lastFailureNoticeUtc = DateTime.MinValue;
     private SettingsForm? _settingsForm;
     private AboutForm? _aboutForm;
+    private CustomDurationForm? _customForm;
     private bool _exiting;
 
-    public TrayApp(SettingsStore store, AppSettings saved, CommandLineOptions overrides, SingleInstance? instance)
+    /// <param name="countdown">The "Activate for" countdown; tests pass one with a fake clock.</param>
+    public TrayApp(SettingsStore store, AppSettings saved, CommandLineOptions overrides, SingleInstance? instance, ActiveCountdown? countdown = null)
     {
         _store = store;
+        _countdown = countdown ?? new ActiveCountdown();
         _saved = saved;
         _overrides = overrides;
 
@@ -46,6 +50,7 @@ internal sealed class TrayApp : ApplicationContext
         _menu.Items.AddRange(
         [
             _activeItem,
+            BuildActivateForMenu(),
             new ToolStripSeparator(),
             new ToolStripMenuItem("&Settings…", null, (_, _) => ShowSettings()),
             _startupItem,
@@ -56,7 +61,7 @@ internal sealed class TrayApp : ApplicationContext
         _activeItem.Font = new Font(_activeItem.Font, FontStyle.Bold); // double-click action
 
         _service = new KeepAwakeService(new WindowsKeepAwakeNative(), KeepAwakeOptions.FromSettings(Effective), _ui);
-        _service.StateChanged += (_, _) => UpdateUi();
+        _service.StateChanged += (_, _) => OnServiceStateChanged();
         _service.PulseFailed += OnPulseFailed;
 
         _notifyIcon = new NotifyIcon
@@ -73,8 +78,9 @@ internal sealed class TrayApp : ApplicationContext
             }
         };
 
-        _exitTimer = new System.Windows.Forms.Timer { Interval = 1000 };
-        _exitTimer.Tick += (_, _) => OnExitTimerTick();
+        // Drives --exit-after and the "Activate for" countdown.
+        _clockTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+        _clockTimer.Tick += (_, _) => OnClockTick();
 
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
@@ -102,6 +108,22 @@ internal sealed class TrayApp : ApplicationContext
         instance?.Listen(args => _ui.Post(_ => HandleForwardedArguments(args), null));
     }
 
+    internal bool IsActiveForTests => _service.IsActive;
+
+    internal bool ClockRunningForTests => _clockTimer.Enabled;
+
+    internal ContextMenuStrip MenuForTests => _menu;
+
+    internal string TooltipForTests => _notifyIcon.Text;
+
+    internal void ActivateForForTests(TimeSpan duration) => ActivateFor(duration);
+
+    internal void ToggleActiveForTests() => ToggleActive();
+
+    internal void ClockTickForTests() => OnClockTick();
+
+    internal void ForwardArgumentsForTests(params string[] args) => HandleForwardedArguments(args);
+
     /// <summary>The saved settings with any command-line overrides applied.</summary>
     private AppSettings Effective => _overrides.ApplyTo(_saved);
 
@@ -113,13 +135,15 @@ internal sealed class TrayApp : ApplicationContext
 
             // Stop the timer and clear SetThreadExecutionState before anything else.
             _service.Dispose();
-            _exitTimer.Stop();
+            _clockTimer.Stop();
+            _countdown.Cancel();
 
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
 
             _settingsForm?.CloseWithoutPrompt();
             _aboutForm?.Close();
+            _customForm?.Close();
             _notifyIcon.Visible = false;
         }
 
@@ -131,18 +155,110 @@ internal sealed class TrayApp : ApplicationContext
         if (disposing)
         {
             _service.Dispose();
-            _exitTimer.Dispose();
+            _clockTimer.Dispose();
             _notifyIcon.Dispose();
             _menu.Dispose();
             _icons.Dispose();
             _settingsForm?.Dispose();
             _aboutForm?.Dispose();
+            _customForm?.Dispose();
         }
 
         base.Dispose(disposing);
     }
 
-    private void ToggleActive() => TryRun(_service.Toggle, "Wakeful could not change state");
+    /// <summary>Double-click or the Active item. Turning Wakeful on or off by hand ends any countdown.</summary>
+    private void ToggleActive()
+    {
+        _countdown.Cancel();
+        UpdateClockTimer();
+        TryRun(_service.Toggle, "Wakeful could not change state");
+        UpdateUi();
+    }
+
+    private ToolStripMenuItem BuildActivateForMenu()
+    {
+        var menu = new ToolStripMenuItem("Activate &for");
+        foreach (var duration in ActiveCountdown.Presets)
+        {
+            menu.DropDownItems.Add(new ToolStripMenuItem(ActiveCountdown.FormatDuration(duration), null, (_, _) => ActivateFor(duration)));
+        }
+
+        menu.DropDownItems.Add(new ToolStripSeparator());
+        menu.DropDownItems.Add(new ToolStripMenuItem("&Custom…", null, (_, _) => ShowCustomDuration()));
+        return menu;
+    }
+
+    /// <summary>Turns Wakeful on for <paramref name="duration"/>, replacing any running countdown.</summary>
+    private void ActivateFor(TimeSpan duration)
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        // Started before the service, so the menu and tooltip show the time left as soon as
+        // Wakeful turns on.
+        _countdown.Start(duration);
+        TryRun(_service.Start, "Wakeful could not start");
+        if (!_service.IsActive)
+        {
+            _countdown.Cancel();
+        }
+
+        UpdateClockTimer();
+        UpdateUi();
+    }
+
+    private void ShowCustomDuration()
+    {
+        if (_customForm is { IsDisposed: false })
+        {
+            _customForm.Activate();
+            return;
+        }
+
+        _customForm = new CustomDurationForm(TimeSpan.FromMinutes(_saved.CustomActivateMinutes), duration =>
+        {
+            RememberCustomDuration(duration);
+            ActivateFor(duration);
+        });
+        _customForm.FormClosed += (_, _) =>
+        {
+            _customForm?.Dispose();
+            _customForm = null;
+        };
+        _customForm.Show();
+        _customForm.Activate();
+    }
+
+    private void RememberCustomDuration(TimeSpan duration)
+    {
+        var minutes = (int)Math.Round(duration.TotalMinutes);
+        if (minutes == _saved.CustomActivateMinutes)
+        {
+            return;
+        }
+
+        var updated = _saved.Clone();
+        updated.CustomActivateMinutes = minutes;
+
+        // Only a convenience: if the file can't be written, the countdown still starts.
+        _ = TrySaveSettings(updated, clearOverrides: false);
+    }
+
+    private void OnServiceStateChanged()
+    {
+        // However Wakeful was turned off (menu, double-click, a forwarded --startoff), a
+        // countdown doesn't outlive it.
+        if (!_service.IsActive && _countdown.IsRunning)
+        {
+            _countdown.Cancel();
+            UpdateClockTimer();
+        }
+
+        UpdateUi();
+    }
 
     private void ToggleStartWithWindows()
     {
@@ -159,7 +275,12 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        _settingsForm = new SettingsForm(Effective, _store.FilePath, settings => TrySaveSettings(settings, clearOverrides: true));
+        _settingsForm = new SettingsForm(Effective, _store.FilePath, settings =>
+        {
+            // A custom time chosen while this window was open is newer than the window's copy.
+            settings.CustomActivateMinutes = _saved.CustomActivateMinutes;
+            return TrySaveSettings(settings, clearOverrides: true);
+        });
         _settingsForm.FormClosed += (_, _) =>
         {
             _settingsForm?.Dispose();
@@ -276,18 +397,31 @@ internal sealed class TrayApp : ApplicationContext
     private void SetExitAfter(int minutes)
     {
         _exitAtUtc = DateTime.UtcNow.AddMinutes(minutes);
-        _exitTimer.Start();
+        UpdateClockTimer();
     }
 
-    private void OnExitTimerTick()
+    private void UpdateClockTimer() => _clockTimer.Enabled = !_exiting && (_exitAtUtc is not null || _countdown.IsRunning);
+
+    private void OnClockTick()
     {
         if (_exitAtUtc is { } exitAt && DateTime.UtcNow >= exitAt)
         {
-            _exitTimer.Stop();
+            _clockTimer.Stop();
             ExitThread();
             return;
         }
 
+        if (_countdown.HasEnded)
+        {
+            // Time's up: the same as turning Wakeful off by hand.
+            _countdown.Cancel();
+            TryRun(_service.Stop, "Wakeful could not change state");
+            UpdateClockTimer();
+            UpdateUi();
+            return;
+        }
+
+        UpdateActiveItemText();
         UpdateTooltip();
     }
 
@@ -364,8 +498,20 @@ internal sealed class TrayApp : ApplicationContext
         var active = _service.IsActive;
         _notifyIcon.Icon = _icons.Get(active);
         _activeItem.Checked = active;
+        UpdateActiveItemText();
         _startupItem.Checked = _saved.StartWithWindows;
         UpdateTooltip();
+    }
+
+    private void UpdateActiveItemText()
+    {
+        var text = _countdown.IsRunning
+            ? $"&Active ({ActiveCountdown.FormatRemaining(_countdown.Remaining)})"
+            : "&Active";
+        if (_activeItem.Text != text)
+        {
+            _activeItem.Text = text;
+        }
     }
 
     private void UpdateTooltip()
@@ -411,6 +557,11 @@ internal sealed class TrayApp : ApplicationContext
         var state = !_service.IsActive ? "Inactive"
             : _service.IsWaitingForIdle ? "Active, paused while you use the PC"
             : "Active";
+        if (_service.IsActive && _countdown.IsRunning)
+        {
+            state += $" ({ActiveCountdown.FormatRemaining(_countdown.Remaining)})";
+        }
+
         return $"{state}\n({how})";
     }
 

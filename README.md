@@ -32,6 +32,7 @@ from Caffeine.
 - **Tray-only app.** It has no main window. Double-click the icon to switch between Active and Inactive. It starts Active.
 - **A key press every *N* seconds.** While active, it sends one simulated key press (key down and key up) through the Win32 `SendInput` API. The default is **F15** every **59 s**.
 - **Only when you're away (optional).** Wakeful can hold off while you use the mouse or keyboard and start pressing once you've been idle for a set time, so nothing reaches your game or app while you're at the PC.
+- **Activate for a set time.** Turn Wakeful on for 15 minutes to 4 hours, or a custom time up to 24 hours, from the tray menu. When the time is up, it turns itself off and stays in the tray.
 - **No-input mode.** You can use `SetThreadExecutionState` instead and send no input at all.
 - **Safe key choices.** The dropdown offers F13–F24, Shift and Scroll Lock, or you can capture any key. Keys with side effects are refused: Windows, Sleep, media and volume keys, and mouse buttons. Lock keys such as Scroll Lock are pressed twice, so their on/off state ends where it started.
 - **Icons for both taskbar themes.** A full, steaming cup means Active and an empty cup means Inactive. Light and dark variants follow your taskbar theme as it changes.
@@ -71,8 +72,23 @@ To uninstall Wakeful, untick **Start with Windows**, exit the app, and delete th
 | Action | What happens |
 | --- | --- |
 | **Double-click** the tray cup | Switches between Active and Inactive. |
-| **Right-click** the tray cup | Opens the menu: **Active** ☑, **Settings…**, **Start with Windows** ☑, **About**, **Exit**. |
-| Hover over the cup | Shows the state (including *paused while you use the PC*), the key and interval, and the time left if `--exit-after` is set. |
+| **Right-click** the tray cup | Opens the menu: **Active** ☑, **Activate for** ▸, **Settings…**, **Start with Windows** ☑, **About**, **Exit**. |
+| Hover over the cup | Shows the state (including *paused while you use the PC*), the key and interval, the time left on an **Activate for** countdown, and the time left if `--exit-after` is set. |
+
+### Activate for
+
+**Activate for** ▸ turns Wakeful on for **15 minutes**, **30 minutes**, **1 hour**, **2 hours**
+or **4 hours**. **Custom…** asks for hours and minutes, from 1 minute to 24 hours, and remembers
+the last time you entered.
+
+- The **Active** item and the tooltip show the time left, such as *Active (42 min left)*.
+- The countdown runs in real time, including while *paused while you use the PC* with the
+  "only when I'm away" setting. That setting still decides whether keys are pressed.
+- When the time is up, Wakeful switches to **Inactive** and stays in the tray. Double-click the
+  cup to turn it on again. (`--exit-after` is different: it quits Wakeful.)
+- Choosing another time restarts the countdown. Turning Wakeful on or off yourself (double-click,
+  **Active**, or `--startoff`) ends it, and turning it on again has no timer.
+- The countdown isn't remembered when Wakeful exits.
 
 ### Settings
 
@@ -99,7 +115,8 @@ anything. The file looks like this:
   "onlyWhenIdle": false,
   "idleSeconds": 20,
   "startWithWindows": false,
-  "startInactive": false
+  "startInactive": false,
+  "customActivateMinutes": 90
 }
 ```
 
@@ -253,7 +270,7 @@ src/
     Assets/              .ico files
 tests/
   Wakeful.Core.Tests/  xUnit tests for the core logic (any OS)
-  Wakeful.Tests/       xUnit tests that open the Settings and About windows (Windows only)
+  Wakeful.Tests/       xUnit tests that open the real windows and tray menu (Windows only)
 docs/                  Architecture notes, release steps, images
 tools/                 Icon generator
 ```
