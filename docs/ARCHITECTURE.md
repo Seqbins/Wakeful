@@ -20,7 +20,7 @@ Wakeful.Core  (net10.0, no UI, unit tested)
 | Type | Responsibility |
 | --- | --- |
 | `AppSettings` | The user settings and their defaults: 59 s, F15, key-press mode, keys pressed even while you use the PC (20 s idle time when that is turned on), not at startup, start active. |
-| `SettingsValidator` | Range checks for the interval and checks for the key and mode. `Normalize` replaces bad values with defaults. |
+| `SettingsValidator` | Range checks for the interval and idle time, and checks for the key and mode. `Normalize` replaces bad values with defaults. |
 | `KeyCatalog` | Maps names to virtual-key codes (`F15` ↔ `0x7E`), lists the safe keys, and refuses keys with side effects (Win, Sleep, media and volume keys, mouse buttons). |
 | `SettingsStore` | Reads and writes JSON at `%APPDATA%\Wakeful\settings.json`. It writes atomically through a temporary file and survives a corrupt file. |
 | `CommandLineParser` | Turns `args` into `CommandLineOptions`, which are session-only overrides. |
@@ -67,3 +67,5 @@ effective = overrides.ApplyTo(saved)
   the dialog clears the interval, key and mode overrides.
 - **Active / Inactive** is runtime state. It is never saved. Use *Start inactive* to choose
   the state at launch.
+- **Activate for** is runtime state too. The countdown and the last custom time are never
+  saved, so they end when Wakeful exits.

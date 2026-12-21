@@ -8,9 +8,16 @@ When a tag that starts with `v` is pushed, a second job creates a GitHub release
 attaches `Wakeful.exe`, with release notes generated from the commit history. The file name
 has no version in it, so updating means replacing one file, and
 `https://github.com/Seqbins/Wakeful/releases/latest/download/Wakeful.exe` always points to the
-newest release. The workflow checks that the exe's own version matches the tag. GitHub shows the SHA-256 digest of each release file on the release page, so no
-separate checksum file is published. The version is taken from the tag, so `v1.2.3` becomes
-`1.2.3`. A tag with a hyphen, such as `v1.3.0-beta.1`, is marked as a pre-release.
+newest release. The version is taken from the tag, so `v1.2.3` becomes `1.2.3`, and the
+workflow checks that the exe reports that version. A tag with a hyphen, such as
+`v1.3.0-beta.1`, is marked as a pre-release, and **Check for updates** doesn't offer it. GitHub
+shows the SHA-256 digest of each release file on the release page, so no separate checksum file
+is published.
+
+Versions follow [semantic versioning](https://semver.org/): a fix bumps the patch number
+(`0.3.0` → `0.3.1`), a new feature the minor number (`0.2.0` → `0.3.0`), and a change that
+breaks the settings file or the command line the major number. Builds that aren't from a tag
+are versioned `0.0.0-ci.N`.
 
 There are two ways to make a release.
 
@@ -29,6 +36,8 @@ minutes. Your title, notes and pre-release setting are kept.
 Before you tag a release:
 
 1. Make sure `dotnet test` passes and the app runs on a real Windows machine. Toggle it, open
-   Settings, capture a key, switch the mode and exit.
-2. Check that the `RepositoryUrl` in `Directory.Build.props` and the link in `AboutForm` point
-   to the right repository.
+   Settings, capture a key, switch the mode, try **Activate for**, click **Check for updates**
+   in About, and exit.
+2. Set `<Version>` in `Directory.Build.props` to the new version, so local builds match.
+3. Check that the `RepositoryUrl` in `Directory.Build.props`, the link in `AboutForm` and the
+   URLs in `UpdateChecker` point to the right repository.

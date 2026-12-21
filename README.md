@@ -36,7 +36,7 @@ from Caffeine.
 - **No-input mode.** You can use `SetThreadExecutionState` instead and send no input at all.
 - **Safe key choices.** The dropdown offers F13–F24, Shift and Scroll Lock, or you can capture any key. Keys with side effects are refused: Windows, Sleep, media and volume keys, and mouse buttons. Lock keys such as Scroll Lock are pressed twice, so their on/off state ends where it started.
 - **Icons for both taskbar themes.** A full, steaming cup means Active and an empty cup means Inactive. Light and dark variants follow your taskbar theme as it changes.
-- **Light and dark windows.** The Settings and About windows follow your Windows app theme (dark mode needs Windows 11).
+- **Light and dark windows.** Wakeful's windows follow your Windows app theme (dark mode needs Windows 11).
 - **Changes apply at once.** Settings are saved to `%APPDATA%\Wakeful\settings.json` and take effect without a restart.
 - **Start with Windows.** One click in the tray menu turns it on or off. It uses your per-user `Run` key, so you don't need admin rights.
 - **Command line.** You can set the interval, key and mode, start inactive, or exit after a set time.
@@ -262,12 +262,16 @@ src/
     KeyCatalog.cs        Key names <-> virtual-key codes, safe and refused keys
     CommandLine.cs       Command-line parser
     KeepAwakeService.cs  The timer loop (key press or execution state)
-    NativeMethods.cs     P/Invoke: SendInput, SetThreadExecutionState
+    ActiveCountdown.cs   The "Activate for" countdown
+    UpdateChecker.cs     "Check for updates" (the only network code)
+    ReleaseVersion.cs    Version parsing and comparison
+    NativeMethods.cs     P/Invoke: SendInput, SetThreadExecutionState, GetLastInputInfo
   Wakeful/             The WinForms tray app
     Program.cs           Entry point, single-instance check
     TrayApp.cs           NotifyIcon, menu, applying settings
     SettingsForm.cs      Settings dialog
-    AboutForm.cs         About dialog
+    AboutForm.cs         About dialog and update check
+    CustomDurationForm.cs  "Activate for → Custom…" window
     SingleInstance.cs    Named mutex and named pipe
     StartupRegistration.cs  HKCU Run key
     TrayIcons.cs         Icon variants and taskbar theme detection

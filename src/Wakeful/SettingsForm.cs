@@ -13,7 +13,6 @@ namespace Wakeful;
 internal sealed class SettingsForm : Form
 {
     private readonly Func<AppSettings, string?> _save;
-    private readonly AppSettings _current;
 
     private readonly SecondsBox _interval = new(AppSettings.MinIntervalSeconds, AppSettings.MaxIntervalSeconds, SettingsValidator.TryParseInterval);
     private readonly RadioButton _modeKey = new() { Text = "&Simulate a key press (SendInput)", AutoSize = true };
@@ -63,7 +62,6 @@ internal sealed class SettingsForm : Form
     public SettingsForm(AppSettings current, string settingsPath, Func<AppSettings, string?> save)
     {
         _save = save;
-        _current = current;
 
         Text = "Wakeful Settings";
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -433,15 +431,16 @@ internal sealed class SettingsForm : Form
             return;
         }
 
-        // Start from the current settings so values this window doesn't show are kept.
-        var settings = _current.Clone();
-        settings.IntervalSeconds = seconds;
-        settings.Key = keyName!;
-        settings.Mode = _modeStes.Checked ? KeepAwakeMode.ExecutionState : KeepAwakeMode.KeyPress;
-        settings.OnlyWhenIdle = _onlyWhenIdle.Checked;
-        settings.IdleSeconds = idleSeconds;
-        settings.StartWithWindows = _startWithWindows.Checked;
-        settings.StartInactive = _startInactive.Checked;
+        var settings = new AppSettings
+        {
+            IntervalSeconds = seconds,
+            Key = keyName!,
+            Mode = _modeStes.Checked ? KeepAwakeMode.ExecutionState : KeepAwakeMode.KeyPress,
+            OnlyWhenIdle = _onlyWhenIdle.Checked,
+            IdleSeconds = idleSeconds,
+            StartWithWindows = _startWithWindows.Checked,
+            StartInactive = _startInactive.Checked,
+        };
 
         var error = _save(settings);
         if (error is not null)

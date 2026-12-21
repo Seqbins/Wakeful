@@ -26,7 +26,8 @@ internal sealed class TrayApp : ApplicationContext
 
     private AppSettings _saved;
     private CommandLineOptions _overrides;
-    private DateTime? _exitAtUtc;
+    // --exit-after deadline on Environment.TickCount64, which ignores changes to the clock.
+    private long? _exitAtTick;
     private DateTime _lastFailureNoticeUtc = DateTime.MinValue;
     private SettingsForm? _settingsForm;
     private AboutForm? _aboutForm;
@@ -380,15 +381,15 @@ internal sealed class TrayApp : ApplicationContext
 
     private void SetExitAfter(int minutes)
     {
-        _exitAtUtc = DateTime.UtcNow.AddMinutes(minutes);
+        _exitAtTick = Environment.TickCount64 + ((long)minutes * 60_000);
         UpdateClockTimer();
     }
 
-    private void UpdateClockTimer() => _clockTimer.Enabled = !_exiting && (_exitAtUtc is not null || _countdown.IsRunning);
+    private void UpdateClockTimer() => _clockTimer.Enabled = !_exiting && (_exitAtTick is not null || _countdown.IsRunning);
 
     private void OnClockTick()
     {
-        if (_exitAtUtc is { } exitAt && DateTime.UtcNow >= exitAt)
+        if (_exitAtTick is { } exitAt && Environment.TickCount64 >= exitAt)
         {
             _clockTimer.Stop();
             ExitThread();
@@ -501,9 +502,9 @@ internal sealed class TrayApp : ApplicationContext
     private void UpdateTooltip()
     {
         var text = "Wakeful: " + DescribeState();
-        if (_exitAtUtc is { } exitAt)
+        if (_exitAtTick is { } exitAt)
         {
-            var left = exitAt - DateTime.UtcNow;
+            var left = TimeSpan.FromMilliseconds(exitAt - Environment.TickCount64);
             var minutes = Math.Max(1, (int)Math.Ceiling(left.TotalMinutes));
             text += string.Create(CultureInfo.CurrentCulture, $"\nExits in {minutes} min");
         }
