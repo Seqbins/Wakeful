@@ -24,8 +24,9 @@ It is useful during long downloads, presentations and builds, or while you read 
 touching the keyboard.
 
 It was inspired by [Caffeine](https://www.zhornsoftware.co.uk/caffeine/) from Zhorn Software.
-Wakeful is a separate project written from scratch. It uses no code, icons or other assets
-from Caffeine.
+Wakeful is a separate project written from scratch, with the help of an AI coding assistant
+([how it was made](#how-wakeful-was-made)). It uses no code, icons or other assets from
+Caffeine.
 
 ## Features
 
@@ -35,15 +36,11 @@ from Caffeine.
 - **Activate for a set time.** Turn Wakeful on for 15 minutes to 4 hours, or a custom time up to 24 hours, from the tray menu. When the time is up, it turns itself off and stays in the tray.
 - **No-input mode.** You can use `SetThreadExecutionState` instead and send no input at all.
 - **Safe key choices.** The dropdown offers F13–F24, Shift and Scroll Lock, or you can capture any key. Keys with side effects are refused: Windows, Sleep, media and volume keys, and mouse buttons. Lock keys such as Scroll Lock are pressed twice, so their on/off state ends where it started.
-- **Icons for both taskbar themes.** A full, steaming cup means Active and an empty cup means Inactive. Light and dark variants follow your taskbar theme as it changes.
-- **Light and dark windows.** Wakeful's windows follow your Windows app theme (dark mode needs Windows 11).
+- **Light and dark themes.** A full, steaming cup means Active and an empty cup means Inactive, with icons for light and dark taskbars. Wakeful's windows follow your Windows app theme (dark mode needs Windows 11).
 - **Changes apply at once.** Settings are saved to `%APPDATA%\Wakeful\settings.json` and take effect without a restart.
 - **Start with Windows.** One click in the tray menu turns it on or off. It uses your per-user `Run` key, so you don't need admin rights.
 - **Command line.** You can set the interval, key and mode, start inactive, or exit after a set time.
-- **Single instance.** If you launch Wakeful a second time, it passes its arguments to the copy that is already running and then exits.
-- **A clean exit.** Wakeful stops its timer and clears its execution-state request when it exits.
-- **Check for updates.** A button in **About** asks GitHub whether a newer version is out and links to it. It never downloads or installs anything by itself.
-- **Offline unless you ask.** Wakeful only goes online when you click **Check for updates**. It never checks in the background, sends no data about you or your settings, and collects no telemetry.
+- **Check for updates, offline otherwise.** A button in **About** asks GitHub whether a newer version is out and links to it. That click is the only time Wakeful goes online: it never checks in the background, never downloads or installs anything by itself, and collects no telemetry.
 - **One portable exe.** It is self-contained, so you don't need to install .NET.
 
 ## Install
