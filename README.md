@@ -27,8 +27,6 @@ It was inspired by [Caffeine](https://www.zhornsoftware.co.uk/caffeine/) from Zh
 Wakeful is a separate project written from scratch. It uses no code, icons or other assets
 from Caffeine.
 
-![Wakeful tray menu and Settings window](docs/images/screenshot.png)
-
 ## Features
 
 - **Tray-only app.** It has no main window. Double-click the icon to switch between Active and Inactive. It starts Active.
