@@ -98,9 +98,31 @@ public sealed class SettingsStore
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
 
         var tempPath = FilePath + ".tmp";
-        File.WriteAllText(tempPath, JsonSerializer.Serialize(normalized, JsonOptions));
-        File.Move(tempPath, FilePath, overwrite: true);
+        try
+        {
+            File.WriteAllText(tempPath, JsonSerializer.Serialize(normalized, JsonOptions));
+            File.Move(tempPath, FilePath, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // E.g. settings.json is read-only: don't leave the temporary file behind.
+            TryDelete(tempPath);
+            throw;
+        }
+
         CouldNotOpenFile = false;
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Harmless: the next save replaces it.
+        }
     }
 
     private string ReadFile()

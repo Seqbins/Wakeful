@@ -63,7 +63,7 @@ internal sealed class TrayApp : ApplicationContext
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
 
         _activeItem = new ToolStripMenuItem("&Active", null, (_, _) => ToggleActive());
-        _startupItem = new ToolStripMenuItem("Start with &Windows", null, (_, _) => ToggleStartWithWindows());
+        _startupItem = new ToolStripMenuItem(StartupRegistration.Label(turnedOffInWindows: false), null, (_, _) => ToggleStartWithWindows());
         _menu.Items.AddRange(
         [
             _activeItem,
@@ -76,6 +76,7 @@ internal sealed class TrayApp : ApplicationContext
             new ToolStripMenuItem("E&xit", null, (_, _) => ExitThread()),
         ]);
         _activeItem.Font = new Font(_activeItem.Font, FontStyle.Bold); // double-click action
+        _menu.Opening += (_, _) => UpdateUi(); // Startup apps may have changed in Task Manager
 
         _service = new KeepAwakeService(new WindowsKeepAwakeNative(), KeepAwakeOptions.FromSettings(Effective), _ui);
         _service.StateChanged += (_, _) => OnServiceStateChanged();
@@ -148,6 +149,8 @@ internal sealed class TrayApp : ApplicationContext
     internal void ToggleStartWithWindowsForTests() => ToggleStartWithWindows();
 
     internal bool StartWithWindowsCheckedForTests => _startupItem.Checked;
+
+    internal string? StartWithWindowsTextForTests => _startupItem.Text;
 
     internal SettingsForm? SettingsFormForTests => _settingsForm;
 
@@ -277,8 +280,18 @@ internal sealed class TrayApp : ApplicationContext
         UpdateUi();
     }
 
+    /// <summary>Start with Windows is on here, but Windows skips it because of Task Manager.</summary>
+    private bool StartupTurnedOff => _saved.StartWithWindows && _startup.IsTurnedOffInWindows();
+
     private void ToggleStartWithWindows()
     {
+        if (StartupTurnedOff)
+        {
+            // Only the user can switch it back on, so take them there.
+            TryRun(_startup.OpenStartupApps, "Startup apps could not be opened");
+            return;
+        }
+
         var enable = !_saved.StartWithWindows;
         if (!ReloadUnopenedSettings())
         {
@@ -336,7 +349,7 @@ internal sealed class TrayApp : ApplicationContext
 
         // Shows the user's own settings if the file can be opened by now.
         ReloadUnopenedSettings();
-        _settingsForm = new SettingsForm(Effective, _store.FilePath, settings => TrySaveSettings(settings, clearOverrides: true));
+        _settingsForm = new SettingsForm(Effective, _store.FilePath, settings => TrySaveSettings(settings, clearOverrides: true), _startup);
         _settingsForm.FormClosed += (_, _) =>
         {
             _settingsForm?.Dispose();
@@ -385,6 +398,7 @@ internal sealed class TrayApp : ApplicationContext
             return new SaveResult(false, $"The settings could not be saved to {_store.FilePath}: {ex.Message}");
         }
 
+        var startupTurnedOn = settings.StartWithWindows && !_saved.StartWithWindows;
         _saved = SettingsValidator.Normalize(settings);
         if (clearOverrides)
         {
@@ -395,6 +409,10 @@ internal sealed class TrayApp : ApplicationContext
         try
         {
             _startup.Apply(_saved.StartWithWindows);
+            if (startupTurnedOn && _startup.IsTurnedOffInWindows())
+            {
+                problem = "The settings were saved, but Windows won't start Wakeful yet: it is turned off under Startup apps in Task Manager. Turn it on there.";
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
@@ -601,7 +619,9 @@ internal sealed class TrayApp : ApplicationContext
         _notifyIcon.Icon = _icons.Get(active);
         _activeItem.Checked = active;
         UpdateActiveItemText();
-        _startupItem.Checked = _saved.StartWithWindows;
+        var startupTurnedOff = StartupTurnedOff;
+        _startupItem.Checked = _saved.StartWithWindows && !startupTurnedOff;
+        _startupItem.Text = StartupRegistration.Label(startupTurnedOff);
         UpdateTooltip();
     }
 

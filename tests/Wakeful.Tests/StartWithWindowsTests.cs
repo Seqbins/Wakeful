@@ -102,6 +102,71 @@ public sealed class StartWithWindowsTests
     });
 
     [Fact]
+    public void Turned_off_in_Task_Manager_is_shown_and_never_changed() =>
+        WithApp(new FakeStartupEntry { Enabled = true, TurnedOffInWindows = true }, (app, startup, store) =>
+        {
+            Assert.False(app.StartWithWindowsCheckedForTests);
+            Assert.Equal("Start with &Windows (off in Task Manager)", app.StartWithWindowsTextForTests);
+
+            app.ToggleStartWithWindowsForTests(); // opens Startup apps and changes nothing
+            Assert.Equal(1, startup.StartupAppsOpened);
+            Assert.True(startup.Enabled);
+            Assert.True(startup.TurnedOffInWindows);
+            Assert.True(store.Load().StartWithWindows);
+        });
+
+    [Fact]
+    public void Turning_it_on_says_so_when_Task_Manager_still_has_it_off() =>
+        WithApp(new FakeStartupEntry { TurnedOffInWindows = true }, (app, startup, _) =>
+        {
+            Assert.Equal("Start with &Windows", app.StartWithWindowsTextForTests); // simply off
+
+            app.ToggleStartWithWindowsForTests();
+
+            Assert.True(startup.Enabled);
+            Assert.Contains("Task Manager", app.LastBalloonForTests?.Text, StringComparison.Ordinal);
+            Assert.Equal("Start with &Windows (off in Task Manager)", app.StartWithWindowsTextForTests);
+        });
+
+    [Fact]
+    public void Settings_shows_it_too_and_saving_keeps_the_choice() =>
+        WithApp(new FakeStartupEntry { Enabled = true, TurnedOffInWindows = true }, (app, startup, store) =>
+        {
+            app.ShowSettingsForTests();
+            var form = app.SettingsFormForTests!;
+            Assert.False(form.StartWithWindowsForTests.Checked);
+            Assert.False(form.StartWithWindowsForTests.Enabled);
+            Assert.Contains("off in Task Manager", form.StartWithWindowsForTests.Text, StringComparison.Ordinal);
+            Assert.True(form.StartupAppsLinkForTests.Visible);
+
+            startup.TurnedOffInWindows = false; // switched back on in Windows
+            form.RefreshStartupStateForTests();
+            Assert.True(form.StartWithWindowsForTests.Checked);
+            Assert.True(form.StartWithWindowsForTests.Enabled);
+            Assert.False(form.StartupAppsLinkForTests.Visible);
+
+            startup.TurnedOffInWindows = true;
+            form.RefreshStartupStateForTests();
+            form.IntervalBoxForTests.Value = 30;
+            form.SaveButtonForTests.PerformClick();
+            Assert.False(form.Visible);
+            Assert.Equal(30, store.Load().IntervalSeconds);
+            Assert.True(store.Load().StartWithWindows); // the entry stays, so Windows can switch it on
+            Assert.True(startup.Enabled);
+        });
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(new byte[0], false)]
+    [InlineData(new byte[] { 2, 0, 0, 0 }, false)]
+    [InlineData(new byte[] { 6, 0, 0, 0 }, false)]
+    [InlineData(new byte[] { 3, 0, 0, 0 }, true)]
+    [InlineData(new byte[] { 7, 0, 0, 0 }, true)]
+    [InlineData("text", false)]
+    public void Reads_the_Startup_apps_switch(object? value, bool turnedOff) =>
+        Assert.Equal(turnedOff, StartupRegistration.MeansTurnedOff(value));
+
+    [Fact]
     public void A_failure_is_explained_for_the_mode_in_use()
     {
         var error = new System.ComponentModel.Win32Exception(5);

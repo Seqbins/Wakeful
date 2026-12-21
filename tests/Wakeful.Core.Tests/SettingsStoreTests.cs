@@ -90,6 +90,17 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void A_failed_save_leaves_no_temporary_file_behind()
+    {
+        Directory.CreateDirectory(FilePath); // a folder in the way, so the file can't be replaced
+
+        var error = Record.Exception(() => new SettingsStore(FilePath).Save(new AppSettings()));
+
+        Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString());
+        Assert.False(File.Exists(FilePath + ".tmp"));
+    }
+
+    [Fact]
     public void Load_replaces_out_of_range_values_with_defaults()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);

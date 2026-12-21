@@ -114,7 +114,7 @@ the last time you entered until Wakeful exits.
 | Mode | Simulate key press | Or *SetThreadExecutionState*. See [How it works](#how-it-works). |
 | Only press keys when I'm away | Off | Key-press mode only. No presses while you use the mouse or keyboard. Once you have been idle for the set time, Wakeful presses at once and then every interval. |
 | …after *N* seconds without input | `20` | From 1 to 3600. Windows then never sees more than the larger of this and the interval without input, so keep both below the timeout you want to beat. |
-| Start with Windows | Off | Adds `Wakeful` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If you turn Wakeful off under **Startup apps** in Task Manager, it won't start with Windows even though this still shows as on. Turn it back on in Task Manager. |
+| Start with Windows | Off | Adds `Wakeful` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If you turn Wakeful off under **Startup apps** in Task Manager, the menu and Settings show *off in Task Manager*, and clicking the menu item opens Windows' Startup apps page. Wakeful never changes that switch itself. |
 | Start inactive | Off | Wakeful starts with the empty cup, so you turn it on when you need it. |
 
 Saving the settings applies them straight away. Wakeful checks your input first: it rejects

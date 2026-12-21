@@ -25,7 +25,8 @@ Wakeful is a small tray app with very little exposed to the outside:
   account can open.
 - It reads and writes only files in `%APPDATA%\Wakeful` (`settings.json`, plus a temporary
   copy while saving and a `.bad` copy of a broken file) and its own entry in
-  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. It also reads, but never changes, the
+  Windows theme and its own Startup apps switch in the registry.
 
 Problems in those areas, or in the release files, are in scope. These are known and by design:
 

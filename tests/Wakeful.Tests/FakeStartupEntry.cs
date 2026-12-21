@@ -10,7 +10,16 @@ internal sealed class FakeStartupEntry : IStartupEntry
 
     public List<bool> Applied { get; } = [];
 
+    /// <summary>Wakeful's switch under Startup apps in Task Manager.</summary>
+    public bool TurnedOffInWindows { get; set; }
+
+    public int StartupAppsOpened { get; private set; }
+
     public bool IsEnabled() => Enabled;
+
+    public bool IsTurnedOffInWindows() => TurnedOffInWindows;
+
+    public void OpenStartupApps() => StartupAppsOpened++;
 
     public void Apply(bool enabled)
     {

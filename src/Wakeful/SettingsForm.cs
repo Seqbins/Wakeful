@@ -21,6 +21,7 @@ internal sealed record SaveResult(bool Saved, string? Problem)
 internal sealed class SettingsForm : Form
 {
     private readonly Func<AppSettings, SaveResult> _save;
+    private readonly IStartupEntry? _startup;
 
     private readonly SecondsBox _interval = new(AppSettings.MinIntervalSeconds, AppSettings.MaxIntervalSeconds, SettingsValidator.TryParseInterval);
     private readonly RadioButton _modeKey = new() { Text = "&Simulate a key press (SendInput)", AutoSize = true };
@@ -32,7 +33,8 @@ internal sealed class SettingsForm : Form
     private readonly SecondsBox _idle = new(AppSettings.MinIdleSeconds, AppSettings.MaxIdleSeconds, SettingsValidator.TryParseIdleSeconds);
     private readonly Label _idleUnit = new() { Text = "seconds without input", AutoSize = true, Anchor = AnchorStyles.Left, Padding = new Padding(0, 4, 0, 0) };
     private readonly Label _idleHint = Hint();
-    private readonly CheckBox _startWithWindows = new() { Text = "Start with &Windows", AutoSize = true };
+    private readonly CheckBox _startWithWindows = new() { Text = StartupRegistration.Label(turnedOffInWindows: false), AutoSize = true };
+    private readonly LinkLabel _startupApps = new() { Text = "Open Startup apps", AutoSize = true, Anchor = AnchorStyles.Left, Visible = false };
     private readonly CheckBox _startInactive = new() { Text = "Start &inactive", AutoSize = true };
     private readonly Button _ok = new() { Text = "Save", AutoSize = true, MinimumSize = new Size(80, 0) };
     private readonly Button _cancel = new() { Text = "Cancel", AutoSize = true, MinimumSize = new Size(80, 0) };
@@ -44,6 +46,8 @@ internal sealed class SettingsForm : Form
     private bool _capturing;
     private string _initialState = string.Empty;
     private bool _initialStartWithWindows;
+    private bool _startupTurnedOff;
+    private bool _startupChoice; // Start with Windows while the checkbox shows "off in Task Manager"
     private bool _saved;
     private bool _closeWithoutPrompt;
 
@@ -75,6 +79,10 @@ internal sealed class SettingsForm : Form
 
     internal CheckBox StartWithWindowsForTests => _startWithWindows;
 
+    internal LinkLabel StartupAppsLinkForTests => _startupApps;
+
+    internal void RefreshStartupStateForTests() => RefreshStartupState();
+
     internal RadioButton NoInputModeForTests => _modeStes;
 
     internal ComboBox KeyBoxForTests => _key;
@@ -83,9 +91,11 @@ internal sealed class SettingsForm : Form
 
     internal bool IsCapturingForTests => _capturing;
 
-    public SettingsForm(AppSettings current, string settingsPath, Func<AppSettings, SaveResult> save)
+    /// <param name="startup">Tells whether Task Manager has Wakeful switched off; may be left out in tests.</param>
+    public SettingsForm(AppSettings current, string settingsPath, Func<AppSettings, SaveResult> save, IStartupEntry? startup = null)
     {
         _save = save;
+        _startup = startup;
 
         Text = "Wakeful Settings";
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -106,6 +116,7 @@ internal sealed class SettingsForm : Form
         BuildLayout(settingsPath);
         LoadValues(current);
         RememberAsSaved();
+        RefreshStartupState();
 
         _modeKey.CheckedChanged += (_, _) => OnModeChanged();
         _onlyWhenIdle.CheckedChanged += (_, _) => UpdateEnabledControls();
@@ -113,6 +124,7 @@ internal sealed class SettingsForm : Form
         _idle.ValueChanged += (_, _) => UpdateIdleHint();
         _key.SelectedIndexChanged += OnKeySelected;
         _capture.Click += (_, _) => BeginCapture();
+        _startupApps.LinkClicked += (_, _) => _startup?.OpenStartupApps();
         _ok.Click += (_, _) => OnSave();
         _cancel.Click += (_, _) => Close();
     }
@@ -128,7 +140,39 @@ internal sealed class SettingsForm : Form
     public void UpdateStartWithWindows(bool enabled)
     {
         _initialStartWithWindows = enabled;
-        _startWithWindows.Checked = enabled;
+        _startupChoice = enabled;
+        _startWithWindows.Checked = enabled && !_startupTurnedOff;
+        RefreshStartupState();
+    }
+
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        RefreshStartupState(); // the user may be back from Task Manager
+    }
+
+    /// <summary>What Start with Windows is set to, even while the checkbox shows it as switched off.</summary>
+    private bool StartWithWindowsChoice => _startupTurnedOff ? _startupChoice : _startWithWindows.Checked;
+
+    /// <summary>
+    /// When Task Manager has Wakeful switched off, the checkbox says so and can't be ticked: only
+    /// Windows' Startup apps can switch it back on. The saved choice is kept meanwhile.
+    /// </summary>
+    private void RefreshStartupState()
+    {
+        var turnedOff = _initialStartWithWindows && _startup?.IsTurnedOffInWindows() == true;
+        if (turnedOff == _startupTurnedOff)
+        {
+            return;
+        }
+
+        var choice = StartWithWindowsChoice;
+        _startupTurnedOff = turnedOff;
+        _startupChoice = choice;
+        _startWithWindows.Checked = choice && !turnedOff;
+        _startWithWindows.Enabled = !turnedOff;
+        _startWithWindows.Text = StartupRegistration.Label(turnedOff);
+        _startupApps.Visible = turnedOff;
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -144,7 +188,7 @@ internal sealed class SettingsForm : Form
             EndCapture(null);
         }
 
-        if (CurrentState() == _initialState && _startWithWindows.Checked == _initialStartWithWindows)
+        if (CurrentState() == _initialState && StartWithWindowsChoice == _initialStartWithWindows)
         {
             return;
         }
@@ -230,7 +274,8 @@ internal sealed class SettingsForm : Form
 
         // Options
         var checks = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 4) };
-        checks.Controls.Add(_startWithWindows);
+        Theme.StyleLink(_startupApps);
+        checks.Controls.Add(Flow(_startWithWindows, _startupApps));
         checks.Controls.Add(_startInactive);
         grid.Controls.Add(checks);
         grid.SetColumnSpan(checks, 2);
@@ -295,7 +340,7 @@ internal sealed class SettingsForm : Form
     private void RememberAsSaved()
     {
         _initialState = CurrentState();
-        _initialStartWithWindows = _startWithWindows.Checked;
+        _initialStartWithWindows = StartWithWindowsChoice;
     }
 
     /// <summary>
@@ -494,7 +539,7 @@ internal sealed class SettingsForm : Form
             Mode = _modeStes.Checked ? KeepAwakeMode.ExecutionState : KeepAwakeMode.KeyPress,
             OnlyWhenIdle = _onlyWhenIdle.Checked,
             IdleSeconds = idleSeconds,
-            StartWithWindows = _startWithWindows.Checked,
+            StartWithWindows = StartWithWindowsChoice,
             StartInactive = _startInactive.Checked,
         };
 
@@ -505,6 +550,7 @@ internal sealed class SettingsForm : Form
             {
                 // Closing the window now must not ask about changes that are already saved.
                 RememberAsSaved();
+                RefreshStartupState();
             }
 
             ShowProblem(this, result.Problem);
