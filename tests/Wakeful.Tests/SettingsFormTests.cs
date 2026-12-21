@@ -29,7 +29,7 @@ public sealed class SettingsFormTests
         AppSettings? saved = null;
         StaThread.Run(() =>
         {
-            var initial = new AppSettings { IntervalSeconds = 30, OnlyWhenIdle = true, IdleSeconds = 25, CustomActivateMinutes = 45 };
+            var initial = new AppSettings { IntervalSeconds = 30, OnlyWhenIdle = true, IdleSeconds = 25 };
             using var form = new SettingsForm(initial, SettingsPath, s => { saved = s; return null; });
             form.Show();
             form.SaveButtonForTests.PerformClick();
@@ -41,7 +41,6 @@ public sealed class SettingsFormTests
         Assert.Equal("F15", saved.Key);
         Assert.True(saved.OnlyWhenIdle);
         Assert.Equal(25, saved.IdleSeconds);
-        Assert.Equal(45, saved.CustomActivateMinutes); // not shown in the window, but kept
     }
 
     [Fact]

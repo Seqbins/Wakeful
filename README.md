@@ -42,6 +42,8 @@ from Caffeine.
 - **Command line.** You can set the interval, key and mode, start inactive, or exit after a set time.
 - **Single instance.** If you launch Wakeful a second time, it passes its arguments to the copy that is already running and then exits.
 - **A clean exit.** Wakeful stops its timer and clears its execution-state request when it exits.
+- **Check for updates.** A button in **About** asks GitHub whether a newer version is out and links to it. It never downloads or installs anything by itself.
+- **Offline unless you ask.** Wakeful only goes online when you click **Check for updates**. It never checks in the background, sends no data about you or your settings, and collects no telemetry.
 - **One portable exe.** It is self-contained, so you don't need to install .NET.
 
 ## Install
@@ -55,6 +57,9 @@ from Caffeine.
    Get-FileHash .\Wakeful.exe -Algorithm SHA256
    ```
 3. Put the exe anywhere you like, such as `%LOCALAPPDATA%\Programs\Wakeful\`, and run it.
+
+**To see if there's a new version**, open **About** and click **Check for updates**. If one is
+available, **Download** opens its release page.
 
 **To update**, right-click the cup and choose **Exit**, replace `Wakeful.exe` with the new one,
 and start it again. Windows locks the file while Wakeful is running. Your settings and
@@ -79,7 +84,7 @@ To uninstall Wakeful, untick **Start with Windows**, exit the app, and delete th
 
 **Activate for** ▸ turns Wakeful on for **15 minutes**, **30 minutes**, **1 hour**, **2 hours**
 or **4 hours**. **Custom…** asks for hours and minutes, from 1 minute to 24 hours, and remembers
-the last time you entered.
+the last time you entered until Wakeful exits.
 
 - The **Active** item and the tooltip show the time left, such as *Active (42 min left)*.
 - The countdown runs in real time, including while *paused while you use the PC* with the
@@ -88,7 +93,8 @@ the last time you entered.
   cup to turn it on again. (`--exit-after` is different: it quits Wakeful.)
 - Choosing another time restarts the countdown. Turning Wakeful on or off yourself (double-click,
   **Active**, or `--startoff`) ends it, and turning it on again has no timer.
-- The countdown isn't remembered when Wakeful exits.
+- Nothing about **Activate for** is saved to `settings.json`. It's a one-off, so the countdown
+  and the last custom time are forgotten when Wakeful exits.
 
 ### Settings
 
@@ -115,8 +121,7 @@ anything. The file looks like this:
   "onlyWhenIdle": false,
   "idleSeconds": 20,
   "startWithWindows": false,
-  "startInactive": false,
-  "customActivateMinutes": 90
+  "startInactive": false
 }
 ```
 

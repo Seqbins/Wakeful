@@ -17,9 +17,6 @@ public static class SettingsValidator
     public static bool IsValidIdleSeconds(int seconds) =>
         seconds is >= AppSettings.MinIdleSeconds and <= AppSettings.MaxIdleSeconds;
 
-    public static bool IsValidCustomActivateMinutes(int minutes) =>
-        minutes is >= ActiveCountdown.MinMinutes and <= ActiveCountdown.MaxMinutes;
-
     /// <summary>Parses an interval typed by the user, e.g. "59".</summary>
     public static bool TryParseInterval(string? text, out int seconds, out string? error) =>
         TryParseSeconds(text, IsValidInterval, IntervalRangeMessage, "an interval", out seconds, out error);
@@ -54,11 +51,6 @@ public static class SettingsValidator
             errors.Add(IdleRangeMessage);
         }
 
-        if (!IsValidCustomActivateMinutes(settings.CustomActivateMinutes))
-        {
-            errors.Add("Activate for: " + ActiveCountdown.RangeMessage);
-        }
-
         return errors;
     }
 
@@ -86,11 +78,6 @@ public static class SettingsValidator
         if (!IsValidIdleSeconds(result.IdleSeconds))
         {
             result.IdleSeconds = AppSettings.DefaultIdleSeconds;
-        }
-
-        if (!IsValidCustomActivateMinutes(result.CustomActivateMinutes))
-        {
-            result.CustomActivateMinutes = AppSettings.DefaultCustomActivateMinutes;
         }
 
         return result;

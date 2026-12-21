@@ -23,7 +23,6 @@ public sealed class AppSettings
     public const int DefaultIdleSeconds = 20;
     public const int MinIdleSeconds = 1;
     public const int MaxIdleSeconds = 3600;
-    public const int DefaultCustomActivateMinutes = 90;
 
     /// <summary>Seconds between keep-awake pulses (1–3600).</summary>
     public int IntervalSeconds { get; set; } = DefaultIntervalSeconds;
@@ -46,9 +45,6 @@ public sealed class AppSettings
 
     public bool StartInactive { get; set; }
 
-    /// <summary>The last time chosen in "Activate for → Custom…", in minutes (1–1440).</summary>
-    public int CustomActivateMinutes { get; set; } = DefaultCustomActivateMinutes;
-
     public AppSettings Clone() => (AppSettings)MemberwiseClone();
 
     public override bool Equals(object? obj) =>
@@ -59,9 +55,8 @@ public sealed class AppSettings
         && OnlyWhenIdle == other.OnlyWhenIdle
         && IdleSeconds == other.IdleSeconds
         && StartWithWindows == other.StartWithWindows
-        && StartInactive == other.StartInactive
-        && CustomActivateMinutes == other.CustomActivateMinutes;
+        && StartInactive == other.StartInactive;
 
     public override int GetHashCode() =>
-        HashCode.Combine(IntervalSeconds, Key, Mode, OnlyWhenIdle, IdleSeconds, StartWithWindows, StartInactive, CustomActivateMinutes);
+        HashCode.Combine(IntervalSeconds, Key, Mode, OnlyWhenIdle, IdleSeconds, StartWithWindows, StartInactive);
 }

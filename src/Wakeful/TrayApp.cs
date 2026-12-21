@@ -31,6 +31,10 @@ internal sealed class TrayApp : ApplicationContext
     private SettingsForm? _settingsForm;
     private AboutForm? _aboutForm;
     private CustomDurationForm? _customForm;
+
+    // "Activate for" is temporary, so nothing about it goes into settings.json: the countdown
+    // and the last custom time only live as long as this run of Wakeful.
+    private TimeSpan _lastCustomDuration = TimeSpan.FromMinutes(90);
     private bool _exiting;
 
     /// <param name="countdown">The "Activate for" countdown; tests pass one with a fake clock.</param>
@@ -218,9 +222,9 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        _customForm = new CustomDurationForm(TimeSpan.FromMinutes(_saved.CustomActivateMinutes), duration =>
+        _customForm = new CustomDurationForm(_lastCustomDuration, duration =>
         {
-            RememberCustomDuration(duration);
+            _lastCustomDuration = duration;
             ActivateFor(duration);
         });
         _customForm.FormClosed += (_, _) =>
@@ -230,21 +234,6 @@ internal sealed class TrayApp : ApplicationContext
         };
         _customForm.Show();
         _customForm.Activate();
-    }
-
-    private void RememberCustomDuration(TimeSpan duration)
-    {
-        var minutes = (int)Math.Round(duration.TotalMinutes);
-        if (minutes == _saved.CustomActivateMinutes)
-        {
-            return;
-        }
-
-        var updated = _saved.Clone();
-        updated.CustomActivateMinutes = minutes;
-
-        // Only a convenience: if the file can't be written, the countdown still starts.
-        _ = TrySaveSettings(updated, clearOverrides: false);
     }
 
     private void OnServiceStateChanged()
@@ -275,12 +264,7 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        _settingsForm = new SettingsForm(Effective, _store.FilePath, settings =>
-        {
-            // A custom time chosen while this window was open is newer than the window's copy.
-            settings.CustomActivateMinutes = _saved.CustomActivateMinutes;
-            return TrySaveSettings(settings, clearOverrides: true);
-        });
+        _settingsForm = new SettingsForm(Effective, _store.FilePath, settings => TrySaveSettings(settings, clearOverrides: true));
         _settingsForm.FormClosed += (_, _) =>
         {
             _settingsForm?.Dispose();

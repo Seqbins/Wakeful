@@ -47,9 +47,9 @@ public sealed class IntervalValidationTests
     [Fact]
     public void Validate_reports_each_problem()
     {
-        var errors = SettingsValidator.Validate(new AppSettings { IntervalSeconds = 0, Key = "nope", Mode = (KeepAwakeMode)42, IdleSeconds = 0, CustomActivateMinutes = 0 });
+        var errors = SettingsValidator.Validate(new AppSettings { IntervalSeconds = 0, Key = "nope", Mode = (KeepAwakeMode)42, IdleSeconds = 0 });
 
-        Assert.Equal(5, errors.Count);
+        Assert.Equal(4, errors.Count);
     }
 
     [Theory]
@@ -177,10 +177,9 @@ public sealed class KeyValidationTests
     [Fact]
     public void Normalize_fixes_bad_values_and_canonicalises_the_key()
     {
-        var normalized = SettingsValidator.Normalize(new AppSettings { IntervalSeconds = -5, Key = "scroll", CustomActivateMinutes = 1441 });
+        var normalized = SettingsValidator.Normalize(new AppSettings { IntervalSeconds = -5, Key = "scroll" });
 
         Assert.Equal(AppSettings.DefaultIntervalSeconds, normalized.IntervalSeconds);
         Assert.Equal("ScrollLock", normalized.Key);
-        Assert.Equal(AppSettings.DefaultCustomActivateMinutes, normalized.CustomActivateMinutes);
     }
 }
