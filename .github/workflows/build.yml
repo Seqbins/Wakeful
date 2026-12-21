@@ -131,11 +131,22 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # For the build attestation: sign it (id-token) and store it (attestations, artifact-metadata).
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: Wakeful-win-x64
           path: dist
+
+      # Signed proof that this exact Wakeful.exe was built by this workflow from this commit.
+      # Anyone can check a download with: gh attestation verify Wakeful.exe --repo Seqbins/Wakeful
+      - name: Attest the build
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/Wakeful.exe
 
       # A release can also be written by hand on GitHub (Releases > Draft a new release, with a
       # new v* tag). Its title, notes and pre-release box are then kept; this job only adds the exe.

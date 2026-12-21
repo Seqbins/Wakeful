@@ -1,0 +1,25 @@
+name: 💡 Feature idea
+description: Suggest something new or a change to how Wakeful works.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Wakeful aims to stay a small, simple tray app, so not every idea will fit. Every one is read, though.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: Describe the situation or problem, not only the solution.
+      placeholder: When I present from a second screen, I'd like Wakeful to …
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Wakeful help?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead? (optional)

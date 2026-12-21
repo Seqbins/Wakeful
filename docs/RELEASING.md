@@ -12,7 +12,9 @@ newest release. The version is taken from the tag, so `v1.2.3` becomes `1.2.3`, 
 workflow checks that the exe reports that version. A tag with a hyphen, such as
 `v1.3.0-beta.1`, is marked as a pre-release, and **Check for updates** doesn't offer it. GitHub
 shows the SHA-256 digest of each release file on the release page, so no separate checksum file
-is published.
+is published. The release job also creates a signed
+[build attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations)
+for the exe, which `gh attestation verify Wakeful.exe --repo Seqbins/Wakeful` checks.
 
 Versions follow [semantic versioning](https://semver.org/): a fix bumps the patch number
 (`0.3.0` → `0.3.1`), a new feature the minor number (`0.2.0` → `0.3.0`), and a change that
@@ -32,6 +34,10 @@ git push origin v0.1.0
 `v0.1.0` targeting `main`, fill in the title and notes, and publish. Don't attach a file:
 creating the tag starts the workflow, which adds the exe to your release after a few
 minutes. Your title, notes and pre-release setting are kept.
+
+Once a month, Dependabot opens up to two pull requests: one for GitHub Actions and one for the
+test projects' NuGet packages. Merge them when CI is green; they need no release of their own,
+since they don't change Wakeful itself.
 
 Before you tag a release:
 

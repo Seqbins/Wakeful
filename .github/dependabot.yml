@@ -1,0 +1,24 @@
+# Once a month, Dependabot opens a pull request when a GitHub Action or a NuGet package (only
+# the test projects use any) has a new version. Updates are grouped, so it's at most one pull
+# request for actions and one for packages. CI tests each one before you merge it.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      nuget:
+        patterns: ["*"]
+    commit-message:
+      prefix: build

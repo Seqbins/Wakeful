@@ -48,10 +48,16 @@ Caffeine.
 1. Download **[Wakeful.exe](https://github.com/Seqbins/Wakeful/releases/latest/download/Wakeful.exe)**.
    This link always gets the newest version. Older versions are on the
    [releases page](https://github.com/Seqbins/Wakeful/releases).
-2. Optional: compare its hash with the SHA-256 digest GitHub shows next to the file on the
-   release page:
+2. Optional: check the download. Compare its hash with the SHA-256 digest GitHub shows next to
+   the file on the release page:
    ```powershell
    Get-FileHash .\Wakeful.exe -Algorithm SHA256
+   ```
+   Releases from 0.3.2 on also carry a signed build attestation, which proves the exe was built
+   by this repository's GitHub Actions workflow and shows from which commit. With the
+   [GitHub CLI](https://cli.github.com/) installed:
+   ```powershell
+   gh attestation verify .\Wakeful.exe --repo Seqbins/Wakeful
    ```
 3. Put the exe anywhere you like, such as `%LOCALAPPDATA%\Programs\Wakeful\`, and run it.
 
@@ -293,9 +299,13 @@ exactly what you're running.
 
 ## Contributing
 
-Issues and pull requests are welcome. Please run `dotnet test` before you open a pull request,
-and use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages,
-such as `feat: …`, `fix: …` or `docs: …`.
+Bug reports and ideas are welcome: [open an issue](https://github.com/Seqbins/Wakeful/issues/new/choose)
+and pick the form that fits. Please report security problems privately instead, as described in
+the [security policy](.github/SECURITY.md).
+
+Pull requests are welcome too. Please run `dotnet test` before you open one, and use
+[Conventional Commits](https://www.conventionalcommits.org/) for commit messages, such as
+`feat: …`, `fix: …` or `docs: …`.
 
 ## License
 

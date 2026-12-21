@@ -1,0 +1,60 @@
+name: 🐛 Bug report
+description: Wakeful does something wrong, crashes, or doesn't keep the PC awake.
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Wakeful version
+      description: Shown in **About**. Please check the bug still happens on the [latest release](https://github.com/Seqbins/Wakeful/releases/latest).
+      placeholder: "0.3.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows version
+      options:
+        - Windows 11
+        - Windows 10
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      description: From **Settings**.
+      options:
+        - Simulate a key press
+        - Simulate a key press, only when I'm away
+        - SetThreadExecutionState (no input)
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What went wrong, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Right-click the cup and choose Activate for → 30 minutes
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings file (optional)
+      description: The contents of `%APPDATA%\Wakeful\settings.json`, if it might matter. It holds no personal data.
+      render: json
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else? (optional)
+      description: Error messages, screenshots, other apps involved (games, remote desktop, apps running as administrator).
