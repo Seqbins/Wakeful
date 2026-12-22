@@ -102,6 +102,18 @@ public sealed class CommandLineParserTests
         Assert.True(ParseOk("/?").ShowHelp);
     }
 
+    [Theory]
+    [InlineData(KeepAwakeMode.KeyPress, "--key", "F16")]
+    [InlineData(KeepAwakeMode.ExecutionState, "--key", "F16", "--mode", "stes")]
+    [InlineData(KeepAwakeMode.ExecutionState, "--mode", "stes", "--key", "F16")]
+    [InlineData(KeepAwakeMode.ExecutionState, "30")]
+    public void A_key_is_pressed_unless_the_mode_says_otherwise(KeepAwakeMode expected, params string[] args)
+    {
+        var saved = new AppSettings { Mode = KeepAwakeMode.ExecutionState };
+
+        Assert.Equal(expected, ParseOk(args).ApplyTo(saved).Mode);
+    }
+
     [Fact]
     public void Everything_in_the_help_works()
     {

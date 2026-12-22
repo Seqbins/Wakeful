@@ -46,7 +46,8 @@ internal sealed class AboutForm : Form
         Font = SystemFonts.MessageBoxFont ?? Font;
         Icon = TrayIcons.WindowIcon();
 
-        var layout = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+        // Docked, so that the window's padding applies on every side.
+        var layout = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill };
 
         var logo = new PictureBox
         {

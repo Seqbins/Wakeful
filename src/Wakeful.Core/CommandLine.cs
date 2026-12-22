@@ -68,7 +68,7 @@ public static class CommandLineParser
     public static IReadOnlyList<CommandLineHelpEntry> HelpEntries { get; } =
     [
         new("seconds", $"Time between key presses, from {AppSettings.MinIntervalSeconds} to {AppSettings.MaxIntervalSeconds}."),
-        new("--key NAME", "Key to press, such as F15, Shift, ScrollLock or 0x7E."),
+        new("--key NAME", "Key to press, such as F15, Shift, ScrollLock or 0x7E. Not used with --mode stes."),
         new("--mode key", "Simulate a key press. This is the default."),
         new("--mode stes", "Tell Windows to stay awake (SetThreadExecutionState), without any input."),
         new("--startoff", "Start inactive."),
@@ -183,6 +183,12 @@ public static class CommandLineParser
                 default:
                     return Fail($"Unknown option \"{raw}\".");
             }
+        }
+
+        if (options.Key is not null && options.Mode is null)
+        {
+            // Asking for a key means it should be pressed, whatever mode is saved.
+            options = options with { Mode = KeepAwakeMode.KeyPress };
         }
 
         return new CommandLineParseResult(options, null);

@@ -48,7 +48,8 @@ internal sealed class CustomDurationForm : Form
         _hours.Text = (minutes / 60).ToString(CultureInfo.CurrentCulture);
         _minutes.Text = (minutes % 60).ToString(CultureInfo.CurrentCulture);
 
-        var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+        // Docked, so that the window's padding applies on every side.
+        var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill };
         layout.Controls.Add(new Label { Text = "Keep the PC awake for:", AutoSize = true, Margin = new Padding(3, 3, 3, 8) });
 
         var row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = Padding.Empty };

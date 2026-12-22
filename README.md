@@ -149,7 +149,7 @@ wakeful.exe [seconds] [--key NAME] [--mode key|stes] [--startoff] [--exit-after 
 | Option | Example | Description |
 | --- | --- | --- |
 | `seconds` | `wakeful.exe 30` | The interval between keep-awake pulses, from 1 to 3600 seconds. |
-| `--key NAME` | `--key F16` | The key to press. Use a name (`F13`–`F24`, `Shift`, `ScrollLock`, `A`, `Space`…) or a hex virtual-key code (`0x7F`). |
+| `--key NAME` | `--key F16` | The key to press. Use a name (`F13`–`F24`, `Shift`, `ScrollLock`, `A`, `Space`…) or a hex virtual-key code (`0x7F`). It uses key-press mode for this run, unless you also give `--mode stes`, which ignores the key. |
 | `--mode key\|stes` | `--mode stes` | `key` simulates a key press. `stes` calls `SetThreadExecutionState` and sends no input. |
 | `--startoff` | `--startoff` | Starts inactive (the empty cup). |
 | `--exit-after MINUTES` | `--exit-after 90` | Exits after this many minutes, from 1 to 43200 (30 days). The tooltip counts down. |
