@@ -18,11 +18,12 @@ internal sealed record SaveResult(bool Saved, string? Problem)
 /// and applies them at once. Cancel, Esc and the close button discard changes, asking first if
 /// anything was changed.
 /// </summary>
-internal sealed class SettingsForm : Form
+internal sealed class SettingsForm : ThemedForm
 {
     private readonly Func<AppSettings, SaveResult> _save;
     private readonly IStartupEntry? _startup;
 
+    private readonly LinkLabel _fileLink = new() { AutoSize = true, MaximumSize = new Size(520, 0), Margin = new Padding(3, 4, 3, 8) };
     private readonly Label _commandLineNote = new() { AutoSize = true, UseMnemonic = false, MaximumSize = new Size(420, 0), Margin = new Padding(3, 3, 3, 10), Visible = false };
     private readonly SecondsBox _interval = new(AppSettings.MinIntervalSeconds, AppSettings.MaxIntervalSeconds, SettingsValidator.TryParseInterval);
     private readonly RadioButton _modeKey = new() { Text = "&Simulate a key press (SendInput)", AutoSize = true };
@@ -112,7 +113,6 @@ internal sealed class SettingsForm : Form
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(12);
         Font = SystemFonts.MessageBoxFont ?? Font;
-        Icon = TrayIcons.WindowIcon();
         AcceptButton = _ok;
         CancelButton = _cancel; // Esc clicks Cancel
         KeyPreview = true;
@@ -132,6 +132,21 @@ internal sealed class SettingsForm : Form
         _startupCheck.Tick += (_, _) => RefreshStartupState();
         _ok.Click += (_, _) => OnSave();
         _cancel.Click += (_, _) => Close();
+        ApplyTheme();
+    }
+
+    protected override void ApplyThemeColours()
+    {
+        _commandLineNote.ForeColor = Theme.AccentText;
+        Theme.StyleLink(_startupApps);
+        Theme.StyleLink(_fileLink);
+        UpdateIdleHint();
+        if (_capturing)
+        {
+            _keyHint.ForeColor = Theme.AccentText;
+        }
+
+        UpdateKeyHint();
     }
 
     /// <summary>Closes the window without asking about unsaved changes, e.g. when Wakeful exits.</summary>
@@ -270,7 +285,6 @@ internal sealed class SettingsForm : Form
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
         // Command-line options in use
-        _commandLineNote.ForeColor = Theme.AccentText;
         grid.Controls.Add(_commandLineNote);
         grid.SetColumnSpan(_commandLineNote, 2);
 
@@ -309,25 +323,17 @@ internal sealed class SettingsForm : Form
 
         // Options
         var checks = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 4) };
-        Theme.StyleLink(_startupApps);
         checks.Controls.Add(Flow(_startWithWindows, _startupApps));
         checks.Controls.Add(_startInactive);
         grid.Controls.Add(checks);
         grid.SetColumnSpan(checks, 2);
 
         // Settings file location
-        var fileLink = new LinkLabel
-        {
-            Text = "Settings file: " + settingsPath,
-            AutoSize = true,
-            MaximumSize = new Size(520, 0),
-            Margin = new Padding(3, 4, 3, 8),
-        };
-        fileLink.LinkArea = new LinkArea("Settings file: ".Length, settingsPath.Length);
-        fileLink.LinkClicked += (_, _) => OpenFolder(settingsPath);
-        Theme.StyleLink(fileLink);
-        grid.Controls.Add(fileLink);
-        grid.SetColumnSpan(fileLink, 2);
+        _fileLink.Text = "Settings file: " + settingsPath;
+        _fileLink.LinkArea = new LinkArea("Settings file: ".Length, settingsPath.Length);
+        _fileLink.LinkClicked += (_, _) => OpenFolder(settingsPath);
+        grid.Controls.Add(_fileLink);
+        grid.SetColumnSpan(_fileLink, 2);
 
         // Buttons
         var buttons = new FlowLayoutPanel

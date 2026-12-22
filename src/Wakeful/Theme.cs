@@ -22,11 +22,9 @@ internal static class Theme
     /// <summary>The default link blue is hard to read on a dark background.</summary>
     public static void StyleLink(LinkLabel link)
     {
-        if (Dark)
-        {
-            link.LinkColor = Color.FromArgb(0x6C, 0xB8, 0xFF);
-            link.ActiveLinkColor = Color.FromArgb(0x99, 0xEB, 0xFF);
-            link.VisitedLinkColor = link.LinkColor;
-        }
+        // Color.Empty goes back to the default colours, for a window that was dark before.
+        link.LinkColor = Dark ? Color.FromArgb(0x6C, 0xB8, 0xFF) : Color.Empty;
+        link.ActiveLinkColor = Dark ? Color.FromArgb(0x99, 0xEB, 0xFF) : Color.Empty;
+        link.VisitedLinkColor = Dark ? Color.FromArgb(0x6C, 0xB8, 0xFF) : Color.Empty;
     }
 }

@@ -8,7 +8,7 @@ namespace Wakeful;
 /// <c>start</c>. Values are checked as typed, so an out-of-range number is reported instead of
 /// being quietly changed.
 /// </summary>
-internal sealed class CustomDurationForm : Form
+internal sealed class CustomDurationForm : ThemedForm
 {
     private readonly Action<TimeSpan> _start;
     private readonly TextBox _hours = NumberBox();
@@ -40,7 +40,6 @@ internal sealed class CustomDurationForm : Form
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(12);
         Font = SystemFonts.MessageBoxFont ?? Font;
-        Icon = TrayIcons.WindowIcon();
         AcceptButton = _ok;
         CancelButton = _cancel;
 
@@ -82,8 +81,10 @@ internal sealed class CustomDurationForm : Form
         _minutes.TextChanged += (_, _) => UpdateMessage();
         _ok.Click += (_, _) => OnStart();
         _cancel.Click += (_, _) => Close();
-        UpdateMessage();
+        ApplyTheme();
     }
+
+    protected override void ApplyThemeColours() => UpdateMessage();
 
     protected override void OnShown(EventArgs e)
     {

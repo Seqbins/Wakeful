@@ -291,6 +291,7 @@ src/
     StartupRegistration.cs  HKCU Run key
     TrayIcons.cs         Icon variants and taskbar theme detection
     Theme.cs             Light/dark text and link colours
+    ThemedForm.cs        Base window that follows light/dark changes
     Assets/              .ico files
 tests/
   Wakeful.Core.Tests/  xUnit tests for the core logic (any OS)

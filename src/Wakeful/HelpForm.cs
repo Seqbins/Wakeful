@@ -6,9 +6,10 @@ namespace Wakeful;
 /// The command-line help, shown for <c>--help</c> and, with the error on top, for options Wakeful
 /// doesn't understand. It is a window because a Windows app has no terminal to print to.
 /// </summary>
-internal sealed class HelpForm : Form
+internal sealed class HelpForm : ThemedForm
 {
     private readonly Font _optionFont;
+    private readonly Label _notes;
 
     /// <param name="error">What was wrong with the options, or null to show only the help.</param>
     public HelpForm(string? error = null)
@@ -23,7 +24,6 @@ internal sealed class HelpForm : Form
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(16);
         Font = SystemFonts.MessageBoxFont ?? Font;
-        Icon = TrayIcons.WindowIcon();
         _optionFont = new Font("Consolas", Font.Size);
 
         // Docked, so that the window's padding applies on every side.
@@ -32,7 +32,6 @@ internal sealed class HelpForm : Form
         if (error is not null)
         {
             ErrorLabelForTests = TextLabel(error, 520, new Padding(3, 0, 3, 14));
-            ErrorLabelForTests.ForeColor = Theme.ErrorText;
             AddWide(layout, ErrorLabelForTests);
         }
 
@@ -48,9 +47,8 @@ internal sealed class HelpForm : Form
             layout.Controls.Add(TextLabel(entry.Description, 340, new Padding(3, 3, 3, 5)));
         }
 
-        var notes = TextLabel(CommandLineParser.UsageNotes, 520, new Padding(3, 12, 3, 12));
-        notes.ForeColor = Theme.HintText;
-        AddWide(layout, notes);
+        _notes = TextLabel(CommandLineParser.UsageNotes, 520, new Padding(3, 12, 3, 12));
+        AddWide(layout, _notes);
 
         var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, AutoSize = true, MinimumSize = new Size(80, 0), Anchor = AnchorStyles.Right };
         ok.Click += (_, _) => Close();
@@ -60,9 +58,19 @@ internal sealed class HelpForm : Form
 
         Controls.Add(layout);
         ActiveControl = ok;
+        ApplyTheme();
     }
 
     internal Label? ErrorLabelForTests { get; }
+
+    protected override void ApplyThemeColours()
+    {
+        _notes.ForeColor = Theme.HintText;
+        if (ErrorLabelForTests is not null)
+        {
+            ErrorLabelForTests.ForeColor = Theme.ErrorText;
+        }
+    }
 
     protected override void Dispose(bool disposing)
     {

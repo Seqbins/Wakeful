@@ -6,7 +6,7 @@ using Wakeful.Core;
 namespace Wakeful;
 
 /// <summary>Small About window: version, update check, licence, project link and where settings live.</summary>
-internal sealed class AboutForm : Form
+internal sealed class AboutForm : ThemedForm
 {
     public const string ProjectUrl = "https://github.com/Seqbins/Wakeful";
 
@@ -14,6 +14,10 @@ internal sealed class AboutForm : Form
     private readonly CancellationTokenSource _closing = new();
     private readonly Button _checkButton = new() { Text = "Check for &updates", AutoSize = true, Anchor = AnchorStyles.Left };
     private readonly LinkLabel _updateStatus = new() { AutoSize = true, MaximumSize = new Size(260, 0), Anchor = AnchorStyles.Left, Margin = new Padding(8, 3, 3, 3) };
+    private readonly LinkLabel _site = new() { Text = ProjectUrl, AutoSize = true };
+    private readonly LinkLabel _settingsLink = new() { Text = "Open settings folder", AutoSize = true, Margin = new Padding(3, 3, 3, 12) };
+    private readonly PictureBox _logo = new() { SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(48, 48), Margin = new Padding(0, 0, 16, 0) };
+    private Func<Color> _statusColour = () => Theme.HintText;
     private string? _updatePage;
 
     internal Button CheckButtonForTests => _checkButton;
@@ -44,20 +48,12 @@ internal sealed class AboutForm : Form
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(16);
         Font = SystemFonts.MessageBoxFont ?? Font;
-        Icon = TrayIcons.WindowIcon();
 
         // Docked, so that the window's padding applies on every side.
         var layout = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill };
 
-        var logo = new PictureBox
-        {
-            Image = TrayIcons.WindowImage(64),
-            SizeMode = PictureBoxSizeMode.Zoom,
-            Size = new Size(48, 48),
-            Margin = new Padding(0, 0, 16, 0),
-        };
-        layout.Controls.Add(logo);
-        layout.SetRowSpan(logo, 6);
+        layout.Controls.Add(_logo);
+        layout.SetRowSpan(_logo, 6);
 
         layout.Controls.Add(new Label
         {
@@ -88,20 +84,16 @@ internal sealed class AboutForm : Form
             }
         };
 
-        var site = new LinkLabel { Text = ProjectUrl, AutoSize = true };
-        site.LinkClicked += (_, _) => Open(ProjectUrl);
-        Theme.StyleLink(site);
-        layout.Controls.Add(site);
+        _site.LinkClicked += (_, _) => Open(ProjectUrl);
+        layout.Controls.Add(_site);
 
-        var settings = new LinkLabel { Text = "Open settings folder", AutoSize = true, Margin = new Padding(3, 3, 3, 12) };
-        Theme.StyleLink(settings);
-        settings.LinkClicked += (_, _) =>
+        _settingsLink.LinkClicked += (_, _) =>
         {
             var folder = Path.GetDirectoryName(settingsPath)!;
             Directory.CreateDirectory(folder);
             Open(folder);
         };
-        layout.Controls.Add(settings);
+        layout.Controls.Add(_settingsLink);
 
         var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, AutoSize = true, MinimumSize = new Size(80, 0), Anchor = AnchorStyles.Right };
         ok.Click += (_, _) => Close();
@@ -114,6 +106,18 @@ internal sealed class AboutForm : Form
 
         // Open with OK selected, so Enter closes the window instead of starting an update check.
         ActiveControl = ok;
+        ApplyTheme();
+    }
+
+    protected override void ApplyThemeColours()
+    {
+        var old = _logo.Image;
+        _logo.Image = TrayIcons.WindowImage(64);
+        old?.Dispose();
+        Theme.StyleLink(_site);
+        Theme.StyleLink(_settingsLink);
+        Theme.StyleLink(_updateStatus);
+        _updateStatus.ForeColor = _statusColour();
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
@@ -128,6 +132,7 @@ internal sealed class AboutForm : Form
         if (disposing)
         {
             _closing.Dispose();
+            _logo.Image?.Dispose();
         }
 
         base.Dispose(disposing);
@@ -137,7 +142,7 @@ internal sealed class AboutForm : Form
     {
         _checkButton.Enabled = false;
         _updatePage = null;
-        ShowStatus("Checking…", Theme.HintText);
+        ShowStatus("Checking…", () => Theme.HintText);
 
         UpdateCheckResult result;
         try
@@ -164,24 +169,25 @@ internal sealed class AboutForm : Form
         switch (result.Status)
         {
             case UpdateStatus.UpToDate:
-                ShowStatus("You're up to date.", Theme.HintText);
+                ShowStatus("You're up to date.", () => Theme.HintText);
                 break;
             case UpdateStatus.UpdateAvailable:
-                ShowStatus($"Version {result.LatestVersion} is available.", Theme.AccentText, "Download", result.ReleasePageUrl);
+                ShowStatus($"Version {result.LatestVersion} is available.", () => Theme.AccentText, "Download", result.ReleasePageUrl);
                 break;
             case UpdateStatus.TestBuild:
-                ShowStatus($"This is a test build. The latest release is {result.LatestVersion}.", Theme.HintText, "Download", result.ReleasePageUrl);
+                ShowStatus($"This is a test build. The latest release is {result.LatestVersion}.", () => Theme.HintText, "Download", result.ReleasePageUrl);
                 break;
             default:
-                ShowStatus($"Couldn't check for updates. {result.Error}", Theme.ErrorText);
+                ShowStatus($"Couldn't check for updates. {result.Error}", () => Theme.ErrorText);
                 break;
         }
     }
 
     /// <summary>Shows <paramref name="text"/>, followed by a link when <paramref name="linkText"/> is given.</summary>
-    private void ShowStatus(string text, Color color, string? linkText = null, string? page = null)
+    private void ShowStatus(string text, Func<Color> colour, string? linkText = null, string? page = null)
     {
-        _updateStatus.ForeColor = color;
+        _statusColour = colour;
+        _updateStatus.ForeColor = colour();
         _updatePage = page;
         if (linkText is null)
         {
@@ -192,7 +198,6 @@ internal sealed class AboutForm : Form
 
         _updateStatus.Text = text + " " + linkText;
         _updateStatus.LinkArea = new LinkArea(text.Length + 1, linkText.Length);
-        Theme.StyleLink(_updateStatus);
     }
 
     /// <summary>The informational version without the "+commit" suffix the SDK appends.</summary>
