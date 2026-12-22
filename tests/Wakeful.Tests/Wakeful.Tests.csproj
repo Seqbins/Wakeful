@@ -3,7 +3,8 @@
   <!--
     UI tests for the WinForms app: they open the real Settings, About and custom-time windows
     and the tray menu, so they only run on Windows (CI uses windows-latest). Elsewhere the
-    project still builds, but `dotnet test` skips it. They never change the real Run key.
+    project still builds, but `dotnet test` skips it. They never change the real Run key, and
+    the one that switches the Windows theme runs only in CI.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>

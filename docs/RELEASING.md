@@ -77,8 +77,9 @@ calls both of those test builds.
 ## What CI does
 
 The [Build workflow](../.github/workflows/build.yml) runs on every push and pull request. It
-restores, builds, runs the tests, publishes the single-file `win-x64` exe and uploads that exe
-as a workflow artifact.
+restores, builds, runs the tests, publishes the single-file `win-x64` exe, tries it in light and
+dark mode and uploads it as a workflow artifact. One of the tests switches the Windows theme while
+Wakeful's windows are open; it runs only in CI.
 
 When a tag that starts with `v` is pushed, a second job creates a GitHub release for the tag. It
 attaches `Wakeful.exe`, with release notes generated from the commit history. The file name

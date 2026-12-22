@@ -5,6 +5,9 @@ namespace Wakeful.Tests;
 /// <summary>Runs WinForms code on its own single-threaded-apartment thread, as a UI thread would.</summary>
 internal static class StaThread
 {
+    // As in the real app: without it, buttons and boxes are drawn in the old Windows style.
+    static StaThread() => Application.EnableVisualStyles();
+
     public static void Run(Action action)
     {
         ExceptionDispatchInfo? failure = null;
