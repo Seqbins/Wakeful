@@ -100,6 +100,17 @@ public sealed class CommandLineParserTests
     {
         Assert.True(ParseOk("--help").ShowHelp);
         Assert.True(ParseOk("/?").ShowHelp);
-        Assert.Contains("--exit-after", CommandLineParser.Usage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Everything_in_the_help_works()
+    {
+        foreach (var entry in CommandLineParser.HelpEntries)
+        {
+            var example = entry.Option.Replace("seconds", "30", StringComparison.Ordinal)
+                .Replace("NAME", "F16", StringComparison.Ordinal)
+                .Replace("MINUTES", "90", StringComparison.Ordinal);
+            Assert.True(ParseOk(example.Split(' ')).HasAny, entry.Option);
+        }
     }
 }

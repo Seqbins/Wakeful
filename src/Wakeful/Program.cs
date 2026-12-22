@@ -16,15 +16,14 @@ internal static class Program
         var parsed = CommandLineParser.Parse(args);
         if (!parsed.Success)
         {
-            MessageBox.Show(parsed.Error + Environment.NewLine + Environment.NewLine + CommandLineParser.Usage,
-                "Wakeful", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Application.Run(new HelpForm(parsed.Error));
             return 2;
         }
 
         var options = parsed.Options!;
         if (options.ShowHelp)
         {
-            MessageBox.Show(CommandLineParser.Usage, "Wakeful", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Application.Run(new HelpForm());
             return 0;
         }
 

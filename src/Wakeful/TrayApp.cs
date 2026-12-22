@@ -349,12 +349,14 @@ internal sealed class TrayApp : ApplicationContext
 
         // Shows the user's own settings if the file can be opened by now.
         ReloadUnopenedSettings();
-        _settingsForm = new SettingsForm(Effective, _store.FilePath, settings => TrySaveSettings(settings, clearOverrides: true), _startup);
+        // The saved values, not the ones from the command line: what it shows is what Save saves.
+        _settingsForm = new SettingsForm(_saved, _store.FilePath, settings => TrySaveSettings(settings, clearOverrides: true), _startup);
         _settingsForm.FormClosed += (_, _) =>
         {
             _settingsForm?.Dispose();
             _settingsForm = null;
         };
+        _settingsForm.ShowCommandLineNote(DescribeCommandLineOptions());
         _settingsForm.Show();
         _settingsForm.Activate();
     }
@@ -622,6 +624,7 @@ internal sealed class TrayApp : ApplicationContext
         var startupTurnedOff = StartupTurnedOff;
         _startupItem.Checked = _saved.StartWithWindows && !startupTurnedOff;
         _startupItem.Text = StartupRegistration.Label(startupTurnedOff);
+        _settingsForm?.ShowCommandLineNote(DescribeCommandLineOptions());
         UpdateTooltip();
     }
 
@@ -658,24 +661,25 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 
-    private string DescribeState()
+    /// <summary>What command-line options make Wakeful do, or null when none change the saved settings.</summary>
+    private string? DescribeCommandLineOptions() => Effective.Equals(_saved) ? null : DescribeAction();
+
+    private string DescribeAction()
     {
         var options = _service.Options;
         var seconds = (int)options.Interval.TotalSeconds;
-        string how;
         if (options.Mode == KeepAwakeMode.ExecutionState)
         {
-            how = $"execution state, renewed every {seconds} s";
-        }
-        else if (options.IdleThreshold is { } idle)
-        {
-            how = $"{options.Key.DisplayName} every {seconds} s after {(int)idle.TotalSeconds} s idle";
-        }
-        else
-        {
-            how = $"presses {options.Key.DisplayName} every {seconds} s";
+            return $"execution state, renewed every {seconds} s";
         }
 
+        return options.IdleThreshold is { } idle
+            ? $"{options.Key.DisplayName} every {seconds} s after {(int)idle.TotalSeconds} s idle"
+            : $"presses {options.Key.DisplayName} every {seconds} s";
+    }
+
+    private string DescribeState()
+    {
         var state = !_service.IsActive ? "Inactive"
             : _service.IsWaitingForIdle ? "Active, paused while you use the PC"
             : "Active";
@@ -684,7 +688,7 @@ internal sealed class TrayApp : ApplicationContext
             state += $" ({ActiveCountdown.FormatRemaining(_countdown.Remaining)})";
         }
 
-        return $"{state}\n({how})";
+        return $"{state}\n({DescribeAction()})";
     }
 
     private void ShowBalloon(string title, string text, ToolTipIcon icon)

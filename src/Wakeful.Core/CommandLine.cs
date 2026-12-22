@@ -3,9 +3,8 @@ using System.Globalization;
 namespace Wakeful.Core;
 
 /// <summary>
-/// Options given on the command line. They override the saved settings for the running
-/// session only. They reach settings.json only if the user saves the Settings window, which
-/// shows the values in use.
+/// Options given on the command line. They override the saved settings until Wakeful exits or
+/// the user saves the Settings window, and are never written to settings.json.
 /// </summary>
 public sealed record CommandLineOptions
 {
@@ -47,6 +46,9 @@ public sealed record CommandLineParseResult(CommandLineOptions? Options, string?
     public bool Success => Options is not null;
 }
 
+/// <summary>One line of the command-line help.</summary>
+public sealed record CommandLineHelpEntry(string Option, string Description);
+
 /// <summary>
 /// Parses <c>wakeful.exe [seconds] [--key NAME] [--mode key|stes] [--startoff] [--exit-after MINUTES]</c>.
 /// Options are case-insensitive and may also be written with a single dash, a slash, or as
@@ -54,21 +56,25 @@ public sealed record CommandLineParseResult(CommandLineOptions? Options, string?
 /// </summary>
 public static class CommandLineParser
 {
-    public static string Usage { get; } =
-        $"""
-        Usage: wakeful.exe [seconds] [options]
+    /// <summary>The first line of the help window.</summary>
+    public const string UsageLine = "wakeful.exe [seconds] [options]";
 
-          seconds               Interval between keep-awake pulses ({AppSettings.MinIntervalSeconds}-{AppSettings.MaxIntervalSeconds}).
-          --key NAME            Key to press, e.g. F15, F16, Shift, ScrollLock or 0x7E.
-          --mode key|stes       key  = simulate a key press (default)
-                                stes = call SetThreadExecutionState, no input
-          --startoff            Start inactive.
-          --exit-after MINUTES  Exit after this many minutes (1-{CommandLineOptions.MaxExitAfterMinutes}).
-          --help                Show this help.
+    /// <summary>The help window's last lines.</summary>
+    public const string UsageNotes =
+        "Options are temporary: they are never saved, and end when you exit Wakeful or save its Settings. " +
+        "If Wakeful is already running, they go to the running copy.";
 
-        Options apply to this session only and are not saved. If Wakeful is already
-        running, the options are passed to the running copy.
-        """;
+    /// <summary>Every option with a short explanation, in the order the help window lists them.</summary>
+    public static IReadOnlyList<CommandLineHelpEntry> HelpEntries { get; } =
+    [
+        new("seconds", $"Time between key presses, from {AppSettings.MinIntervalSeconds} to {AppSettings.MaxIntervalSeconds}."),
+        new("--key NAME", "Key to press, such as F15, Shift, ScrollLock or 0x7E."),
+        new("--mode key", "Simulate a key press. This is the default."),
+        new("--mode stes", "Tell Windows to stay awake (SetThreadExecutionState), without any input."),
+        new("--startoff", "Start inactive."),
+        new("--exit-after MINUTES", $"Exit after this many minutes, from 1 to {CommandLineOptions.MaxExitAfterMinutes}."),
+        new("--help", "Show this help."),
+    ];
 
     public static CommandLineParseResult Parse(IReadOnlyList<string> args)
     {

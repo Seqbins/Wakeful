@@ -153,13 +153,14 @@ wakeful.exe [seconds] [--key NAME] [--mode key|stes] [--startoff] [--exit-after 
 | `--mode key\|stes` | `--mode stes` | `key` simulates a key press. `stes` calls `SetThreadExecutionState` and sends no input. |
 | `--startoff` | `--startoff` | Starts inactive (the empty cup). |
 | `--exit-after MINUTES` | `--exit-after 90` | Exits after this many minutes, from 1 to 43200 (30 days). The tooltip counts down. |
-| `--help` | `--help` | Shows the usage text. |
+| `--help` | `--help` | Opens a small help window. |
 
 Options can also be written as `--key=F16`, `-key F16` or `/key:F16`, and they are not case-sensitive.
 
-Command-line options apply **to this session only**. They override the saved settings without
-changing `settings.json`. The one exception is the Settings window: it shows the values in use,
-including any from the command line, so clicking **Save** there saves them too.
+Command-line options are **temporary and never saved**. They override your saved settings until you
+exit Wakeful or click **Save** in Settings. The Settings window always shows your saved settings,
+with a note at the top while command-line options are in use. (`--exit-after` keeps counting after
+you save.)
 
 If Wakeful is already running, starting it again sends the arguments to the running copy
 through a named pipe. The new process then exits. For example:
@@ -285,6 +286,7 @@ src/
     SettingsForm.cs      Settings dialog
     AboutForm.cs         About dialog and update check
     CustomDurationForm.cs  "Activate for → Custom…" window
+    HelpForm.cs          Command-line help window
     SingleInstance.cs    Named mutex and named pipe
     StartupRegistration.cs  HKCU Run key
     TrayIcons.cs         Icon variants and taskbar theme detection

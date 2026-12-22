@@ -23,6 +23,7 @@ internal sealed class SettingsForm : Form
     private readonly Func<AppSettings, SaveResult> _save;
     private readonly IStartupEntry? _startup;
 
+    private readonly Label _commandLineNote = new() { AutoSize = true, UseMnemonic = false, MaximumSize = new Size(420, 0), Margin = new Padding(3, 3, 3, 10), Visible = false };
     private readonly SecondsBox _interval = new(AppSettings.MinIntervalSeconds, AppSettings.MaxIntervalSeconds, SettingsValidator.TryParseInterval);
     private readonly RadioButton _modeKey = new() { Text = "&Simulate a key press (SendInput)", AutoSize = true };
     private readonly RadioButton _modeStes = new() { Text = "&Tell Windows to stay awake (SetThreadExecutionState, no input)", AutoSize = true };
@@ -80,6 +81,8 @@ internal sealed class SettingsForm : Form
 
     internal CheckBox OnlyWhenIdleForTests => _onlyWhenIdle;
 
+    internal Label CommandLineNoteForTests => _commandLineNote;
+
     internal CheckBox StartWithWindowsForTests => _startWithWindows;
 
     internal LinkLabel StartupAppsLinkForTests => _startupApps;
@@ -136,6 +139,20 @@ internal sealed class SettingsForm : Form
     {
         _closeWithoutPrompt = true;
         Close();
+    }
+
+    /// <summary>
+    /// Says that command-line options are in use, since this window shows the saved settings
+    /// instead. Null hides the note.
+    /// </summary>
+    public void ShowCommandLineNote(string? action)
+    {
+        var text = action is null ? string.Empty : $"Command-line options are in use ({action}). Save ends them and uses these settings.";
+        if (_commandLineNote.Text != text)
+        {
+            _commandLineNote.Text = text;
+            _commandLineNote.Visible = text.Length > 0;
+        }
     }
 
     /// <summary>Follows a change made in the tray menu while this window is open.</summary>
@@ -251,6 +268,11 @@ internal sealed class SettingsForm : Form
         };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        // Command-line options in use
+        _commandLineNote.ForeColor = Theme.AccentText;
+        grid.Controls.Add(_commandLineNote);
+        grid.SetColumnSpan(_commandLineNote, 2);
 
         // Interval
         var intervalRow = Flow(_interval, new Label

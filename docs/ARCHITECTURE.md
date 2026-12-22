@@ -23,7 +23,7 @@ Wakeful.Core  (net10.0, no UI, unit tested)
 | `SettingsValidator` | Range checks for the interval and idle time, and checks for the key and mode. `Normalize` replaces bad values with defaults. |
 | `KeyCatalog` | Maps names to virtual-key codes (`F15` ↔ `0x7E`), lists the safe keys, and refuses keys with side effects (Win, Sleep, media and volume keys, mouse buttons). |
 | `SettingsStore` | Reads and writes JSON at `%APPDATA%\Wakeful\settings.json`. It writes atomically through a temporary file and survives a corrupt file. A file that is locked by another program is tried for a moment and then left alone: `TrayApp` doesn't save the defaults over it on its own. |
-| `CommandLineParser` | Turns `args` into `CommandLineOptions`, which are session-only overrides. |
+| `CommandLineParser` | Turns `args` into `CommandLineOptions`, which are session-only overrides, and holds the texts of the help window. |
 | `KeepAwakeService` | Owns the timer. In key mode each tick sends a key press. With "only when idle" it ticks every second instead, and presses only after the user has been idle for the set time, then every interval; it tells its own presses apart from the user's input by remembering when it pressed. In STES mode it sets the execution state on start, renews it each tick and clears it on stop or dispose. |
 | `ActiveCountdown` | The "Activate for" countdown, its presets, and parsing and display of durations. It counts on `Environment.TickCount64`, which keeps running while the PC sleeps and ignores changes to the clock. Tests pass a fake clock. |
 | `UpdateChecker` | Wakeful's only network code. On a click in About it opens a connection of its own, sends one `GET` to GitHub's latest-release API (10 s timeout) with cookies turned off, and closes the connection when the check ends. It compares the tag with this build using `ReleaseVersion` and returns up to date, update available, test build (`0.0.0-ci.N` from CI, `0.0.0-dev` from a local build) or a reason it failed. It only ever links to this repository's release pages. Tests replace the HTTP handler with a fake. |
@@ -32,7 +32,8 @@ Wakeful.Core  (net10.0, no UI, unit tested)
 | `TrayApp` | An `ApplicationContext` that owns the `NotifyIcon` and menu, merges saved settings with overrides, and applies changes at once. A one-second WinForms timer drives `--exit-after` and the "Activate for" countdown. Any switch to Inactive ends the countdown; only a countdown running out shows the *time is up* notification. On the first run (no settings file yet) it shows where the cup is and saves the settings, so that tip appears once. |
 | `CustomDurationForm` | The **Activate for → Custom…** window. It checks the hours and minutes as you type and explains what is wrong instead of changing the numbers. |
 | `AboutForm` | Version, links and the **Check for updates** button. It opens with **OK** selected, so <kbd>Enter</kbd> closes it, and closing the window cancels a check that is still running. |
-| `SettingsForm` | The dialog. It is built in code with auto-sizing layout panels, so it scales with DPI. Closing it asks first if there are unsaved changes. While it is open, its **Start with Windows** checkbox follows the tray menu and, checked every second, Task Manager's Startup apps. |
+| `HelpForm` | The command-line help, for `--help` and, with the error on top, for options that don't parse. It is a window because a Windows app has no terminal to print to. |
+| `SettingsForm` | The dialog. It always shows the saved settings, with a note while command-line options are in use. It is built in code with auto-sizing layout panels, so it scales with DPI. Closing it asks first if there are unsaved changes. While it is open, its **Start with Windows** checkbox follows the tray menu and, checked every second, Task Manager's Startup apps. |
 | `SingleInstance` | Holds a `Local\` named mutex. The first instance listens on a per-user named pipe (`PipeOptions.CurrentUserOnly`). Later instances send their `args` as a JSON array and exit. |
 | `StartupRegistration` | Manages the `HKCU\…\Run` value. On launch it rewrites the value if the exe has moved. It also reads, but never changes, the switch Windows keeps for Task Manager's Startup apps (`…\Explorer\StartupApproved\Run`), so the menu and Settings can show *off in Task Manager*. `TrayApp` reaches it through `IStartupEntry`, so tests pass a fake and never change the real Run key. |
 | `TrayIcons` | Loads the embedded `.ico` variant that matches the state and the taskbar theme (`SystemUsesLightTheme`). |
@@ -65,8 +66,8 @@ effective = overrides.ApplyTo(saved)
   Windows**. At launch, Wakeful also turns **Start with Windows** on in it if its startup entry
   already exists.
 - `overrides` come from the command line, at launch or forwarded from a second instance. Saving
-  the dialog clears the interval, key and mode overrides. The dialog shows the effective values,
-  so saving it writes them to `settings.json`.
+  the dialog clears the interval, key and mode overrides. The dialog shows the saved values, not
+  the effective ones, so overrides never reach `settings.json`.
 - **Active / Inactive** is runtime state. It is never saved. Use *Start inactive* to choose
   the state at launch.
 - **Activate for** is runtime state too. The countdown and the last custom time are never
