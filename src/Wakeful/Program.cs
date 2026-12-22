@@ -10,6 +10,12 @@ internal static class Program
         // DPI awareness, visual styles and default font, from the project file.
         ApplicationConfiguration.Initialize();
 
+        // Before SetColorMode: in dark mode that can create a control, when another Wakeful window
+        // such as the help is open, and the exception mode can't be set after that.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) =>
+            MessageBox.Show(e.Exception.Message, "Wakeful error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+
         // Light or dark windows to match the Windows app theme (dark needs Windows 11).
         Application.SetColorMode(SystemColorMode.System);
 
@@ -40,10 +46,6 @@ internal static class Program
 
             return 0;
         }
-
-        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-        Application.ThreadException += (_, e) =>
-            MessageBox.Show(e.Exception.Message, "Wakeful error", MessageBoxButtons.OK, MessageBoxIcon.Error);
 
         var store = new SettingsStore(SettingsStore.DefaultFilePath);
         var saved = store.Load();

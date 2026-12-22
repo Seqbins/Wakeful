@@ -75,6 +75,7 @@ jobs:
 
       # Runs the real exe: tray start-up, the keep-awake timer with "only when idle", argument
       # forwarding to the running instance, a mode switch, and a clean exit through --exit-after.
+      # In dark mode and with the help window open, which once made the next start crash.
       - name: Smoke test the exe
         shell: pwsh
         timeout-minutes: 5
@@ -85,6 +86,11 @@ jobs:
           $settingsDir = Join-Path $env:APPDATA 'Wakeful'
           New-Item -ItemType Directory -Force $settingsDir | Out-Null
           '{ "onlyWhenIdle": true, "idleSeconds": 1 }' | Set-Content (Join-Path $settingsDir 'settings.json')
+          Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize AppsUseLightTheme 0
+          $help = Start-Process $exe -ArgumentList '--help' -PassThru
+          Start-Sleep -Seconds 4
+          if ($help.HasExited) { throw "The help window did not stay open" }
+
           $first = Start-Process $exe -ArgumentList '2', '--exit-after', '1' -PassThru
           $null = $first.Handle  # keeps the exit code readable after the process ends
           Start-Sleep -Seconds 8
@@ -103,6 +109,8 @@ jobs:
             throw "Wakeful did not exit after --exit-after 1"
           }
           if ($first.ExitCode -ne 0) { throw "Wakeful exited with code $($first.ExitCode)" }
+          if ($help.HasExited) { throw "The help window closed by itself" }
+          $help.Kill()
           if (Test-Path (Join-Path $settingsDir 'settings.json.bad')) { throw "The settings file was rejected" }
           "Smoke test passed."
 
