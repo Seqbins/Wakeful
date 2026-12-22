@@ -32,18 +32,16 @@ Caffeine.
 
 ## Features
 
-- **Tray-only app.** It has no main window. Double-click the icon to switch between Active and Inactive. It starts Active.
-- **A key press every *N* seconds.** While active, it sends one simulated key press (key down and key up) through the Win32 `SendInput` API. The default is **F15** every **59 s**.
-- **Only when you're away (optional).** Wakeful can hold off while you use the mouse or keyboard and start pressing once you've been idle for a set time, so nothing reaches your game or app while you're at the PC.
-- **Activate for a set time.** Turn Wakeful on for 15 minutes to 4 hours, or a custom time up to 24 hours, from the tray menu. When the time is up, it turns itself off, tells you with a notification, and stays in the tray.
-- **No-input mode.** You can use `SetThreadExecutionState` instead and send no input at all.
-- **Safe key choices.** The dropdown offers F13–F24, Shift and Scroll Lock, or you can capture any key. Keys with side effects are refused: Windows, Sleep, media and volume keys, and mouse buttons. Lock keys such as Scroll Lock are pressed twice, so their on/off state ends where it started.
-- **Light and dark themes.** A full, steaming cup means Active and an empty cup means Inactive, with icons for light and dark taskbars. Wakeful's windows follow your Windows app theme (dark mode needs Windows 11).
-- **Changes apply at once.** Settings are saved to `%APPDATA%\Wakeful\settings.json` and take effect without a restart.
-- **Start with Windows.** One click in the tray menu turns it on or off. It uses your per-user `Run` key, so you don't need admin rights.
-- **Command line.** You can set the interval, key and mode, start inactive, or exit after a set time.
-- **Check for updates, offline otherwise.** A button in **About** asks GitHub whether a newer version is out and links to it. That click is the only time Wakeful goes online: it never checks in the background, never downloads or installs anything by itself, and collects no telemetry.
-- **One portable exe.** It is self-contained, so you don't need to install .NET.
+- **Lives in the tray.** No main window: double-click the cup to turn Wakeful on or off. It starts on.
+- **Presses a harmless key.** **F15** every **59 s** by default. You choose the key and the interval, and keys with side effects are refused.
+- **Only when you're away (optional).** Waits while you use the mouse or keyboard, so nothing reaches your game or app.
+- **Activate for a set time.** From 1 minute to 24 hours. Then it turns itself off and tells you.
+- **No-input mode.** Asks Windows to stay awake instead, without pressing anything.
+- **Light and dark.** The cup and Wakeful's windows follow your Windows theme (dark windows need Windows 11).
+- **Start with Windows.** One click in the tray menu, no admin rights needed.
+- **Command line** for scripts and shortcuts.
+- **Private.** Goes online only when you click **Check for updates** in About. It never downloads or installs anything by itself and collects no telemetry.
+- **One portable exe.** Nothing to install, not even .NET.
 
 ## Install
 
@@ -85,7 +83,7 @@ in Windows first, so that you can untick it.
 
 | Action | What happens |
 | --- | --- |
-| **Double-click** the tray cup | Switches between Active and Inactive. |
+| **Double-click** the tray cup | Switches between Active (a full, steaming cup) and Inactive (an empty cup). |
 | **Right-click** the tray cup | Opens the menu: **Active** ☑, **Activate for** ▸, **Settings…**, **Start with Windows** ☑, **About**, **Exit**. |
 | Hover over the cup | Shows the state (including *paused while you use the PC*), the key and interval, the time left on an **Activate for** countdown, and the time left if `--exit-after` is set. |
 
@@ -111,7 +109,7 @@ the last time you entered until Wakeful exits.
 | Setting | Default | Notes |
 | --- | --- | --- |
 | Interval (seconds) | `59` | From 1 to 3600. Windows' shortest idle timeout is 1 minute, so a value under 60 is enough. |
-| Key to press | `F15` | F13–F24, Shift, Scroll Lock, or **Press a key to capture…** / **Capture…** to choose any other key. Wakeful warns you if the key might type into the app you are using. |
+| Key to press | `F15` | F13–F24, Shift, Scroll Lock, or **Press a key to capture…** / **Capture…** to choose any other key. Wakeful warns you if the key might type into the app you are using, and refuses the Windows and Sleep keys, media and volume keys, and mouse buttons. |
 | Mode | Simulate a key press | Or **Tell Windows to stay awake**, which sends no input. See [How it works](#how-it-works). |
 | Only press keys when I'm away | Off | Key-press mode only. No presses while you use the mouse or keyboard. Once you have been idle for the set time, Wakeful presses at once and then every interval. |
 | …after *N* seconds without input | `20` | From 1 to 3600. Windows then never sees more than the larger of this and the interval without input, so keep both below the timeout you want to beat. |
@@ -121,7 +119,7 @@ the last time you entered until Wakeful exits.
 Saving the settings applies them straight away. Wakeful checks your input first: it rejects
 an empty or out-of-range number and any key it does not know or will not press. **Cancel**,
 <kbd>Esc</kbd> and the window's close button discard your changes, and ask first if you changed
-anything. The file looks like this:
+anything. The settings are in `%APPDATA%\Wakeful\settings.json`:
 
 ```json
 {
@@ -194,8 +192,8 @@ the chosen key. Windows treats this injected input like real typing, so it reset
   Group Policy "machine inactivity limit".
 - ✅ Stops Teams, Slack and similar apps from showing you as *Away*.
 - ⚠️ The active app receives the key. Use a key that does nothing, which is why F13–F24 are the
-  defaults: almost no keyboard has them. Shift is also harmless. Wakeful presses Scroll Lock
-  twice, so its state does not change.
+  defaults: almost no keyboard has them. Shift is also harmless. Wakeful presses Scroll Lock and
+  other lock keys twice, so their state does not change.
 - ⚠️ Windows' *User Interface Privilege Isolation* blocks input sent to an app running as
   administrator, so the press may not count while such an app has focus. The same applies on
   the UAC prompt and the lock screen. Wakeful shows a notification when Windows blocks a press.
@@ -269,40 +267,14 @@ The icons are drawn by [`tools/make_icons.py`](tools/make_icons.py). To regenera
 ### Project layout
 
 ```text
-src/
-  Wakeful.Core/        Platform-neutral logic, unit tested
-    AppSettings.cs       Settings model and defaults
-    SettingsStore.cs     Load/save %APPDATA%\Wakeful\settings.json
-    SettingsValidator.cs Interval and settings validation
-    KeyCatalog.cs        Key names <-> virtual-key codes, safe and refused keys
-    CommandLine.cs       Command-line parser
-    KeepAwakeService.cs  The timer loop (key press or execution state)
-    ActiveCountdown.cs   The "Activate for" countdown
-    UpdateChecker.cs     "Check for updates" (the only network code)
-    ReleaseVersion.cs    Version parsing and comparison
-    NativeMethods.cs     P/Invoke: SendInput, SetThreadExecutionState, GetLastInputInfo
-  Wakeful/             The WinForms tray app
-    Program.cs           Entry point, single-instance check
-    TrayApp.cs           NotifyIcon, menu, applying settings
-    SettingsForm.cs      Settings dialog
-    AboutForm.cs         About dialog and update check
-    CustomDurationForm.cs  "Activate for → Custom…" window
-    HelpForm.cs          Command-line help window
-    SingleInstance.cs    Named mutex and named pipe
-    StartupRegistration.cs  HKCU Run key
-    TrayIcons.cs         Icon variants and taskbar theme detection
-    Theme.cs             Light/dark text and link colours
-    ThemedForm.cs        Base window that follows light/dark changes
-    Assets/              .ico files
-tests/
-  Wakeful.Core.Tests/  xUnit tests for the core logic (any OS)
-  Wakeful.Tests/       xUnit tests that open the real windows and tray menu (Windows only)
-docs/                  Architecture notes, release steps, images
-tools/                 Icon generator
+src/Wakeful.Core/   The logic, without any windows
+src/Wakeful/        The tray app and its windows
+tests/              Tests for both; the UI ones run only on Windows
+docs/, tools/       Docs and images, and the icon generator
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit together and
-[docs/RELEASING.md](docs/RELEASING.md) for how releases are made.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains what each part does, and
+[docs/RELEASING.md](docs/RELEASING.md) how releases are made.
 
 ## How Wakeful was made
 
