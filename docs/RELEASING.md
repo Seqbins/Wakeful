@@ -9,10 +9,9 @@ attaches `Wakeful.exe`, with release notes generated from the commit history. Th
 has no version in it, so updating means replacing one file, and
 `https://github.com/Seqbins/Wakeful/releases/latest/download/Wakeful.exe` always points to the
 newest release. The version is taken from the tag, so `v1.2.3` becomes `1.2.3`, and the
-workflow checks that the exe reports that version. A tag with a hyphen, such as
-`v1.3.0-beta.1`, is marked as a pre-release, and **Check for updates** doesn't offer it. GitHub
-shows the SHA-256 digest of each release file on the release page, so no separate checksum file
-is published. The release job also creates a signed
+workflow checks that the exe reports that version. GitHub shows the SHA-256 digest of each
+release file on the release page, so no separate checksum file is published. The release job also
+creates a signed
 [build attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations)
 for the exe, which `gh attestation verify Wakeful.exe --repo Seqbins/Wakeful` checks.
 
@@ -28,14 +27,19 @@ There are two ways to make a release.
 **Push a tag.** The release is created for you, with generated notes:
 
 ```bash
-git tag -a v0.1.0 -m "Wakeful 0.1.0"
-git push origin v0.1.0
+git tag -a v1.2.3 -m "Wakeful 1.2.3"
+git push origin v1.2.3
 ```
 
 **Write it on GitHub.** Go to *Releases → Draft a new release*, type a new tag such as
-`v0.1.0` targeting `main`, fill in the title and notes, and publish. Don't attach a file:
-creating the tag starts the workflow, which adds the exe to your release after a few
-minutes. Your title, notes and pre-release setting are kept.
+`v1.2.3` targeting `main`, fill in the title and notes (see
+[Release notes](#release-notes)), and publish. Don't attach a file: creating the tag starts the
+workflow, which adds the exe to your release after a few minutes. Your title, notes and
+pre-release setting are kept.
+
+**Pre-releases** have a hyphen in the tag, such as `v1.3.0-beta.1`. A pushed tag is marked as a
+pre-release for you. On GitHub, tick **Set as a pre-release** yourself: without it, the beta can
+become the latest release, and **Check for updates** then offers it to everyone.
 
 Release tags are protected by the **Protect release tags** ruleset (*Settings → Rules →
 Rulesets*): a `v*` tag can be created but never moved or deleted, so a published version always
@@ -48,23 +52,53 @@ since they don't change Wakeful itself.
 
 On the 20th of each month, the [.NET security check](../.github/workflows/dotnet-check.yml)
 compares Microsoft's .NET 10 release list with the .NET version inside the latest released exe
-(it downloads the exe, which adds one to its download count). Because the exe includes the .NET runtime, a .NET security fix only reaches users through a new Wakeful
-release. While such fixes are waiting, the check keeps one issue open, titled *Maintenance
-release suggested*, and lists them. Publishing any release closes it on the next run, since CI
-always builds with the newest .NET 10. GitHub pauses scheduled workflows after 60 days without
-activity in the repository; merging Dependabot's pull requests counts as activity, and GitHub
-emails you if it does pause the check.
+(it downloads the exe, which adds one to its download count). Because the exe includes the .NET
+runtime, a .NET security fix only reaches users through a new Wakeful release. While such fixes
+are waiting, the check keeps one issue open, titled *Maintenance release suggested*, and lists
+them. Publishing any release closes it on the next run, since CI always builds with the newest
+.NET 10. GitHub pauses scheduled workflows after 60 days without activity in the repository;
+merging Dependabot's pull requests counts as activity, and GitHub emails you if it does pause the
+check.
 
 The SDK decides which .NET 10 runtime goes into the exe, and GitHub's build machines have newer
 SDKs too, so `global.json` keeps the build on the newest .NET 10 SDK. A release build also stops
 if the exe doesn't include the newest .NET 10, which can happen in the first hours after Microsoft
-publishes one. The release then has no exe yet: re-run the failed job a few hours later (*Actions
-→ the run → Re-run failed jobs*). Your title and notes stay as they are.
+publishes one. The release then has no exe, and the download link doesn't work, until you re-run
+the failed job a few hours later (*Actions → the run → Re-run failed jobs*). Your title and notes
+stay as they are. To avoid this, wait a day after a .NET update before you release. They usually
+come out on the second Tuesday of the month.
 
-Before you tag a release:
+## Before you tag a release
 
-1. Make sure `dotnet test` passes and the app runs on a real Windows machine. Toggle it, open
-   Settings, capture a key, switch the mode, let a short **Activate for** run out (the
-   *time is up* notification should show), click **Check for updates** in About, and exit.
-2. Check that the `RepositoryUrl` in `Directory.Build.props`, the link in `AboutForm` and the
-   URLs in `UpdateChecker` point to the right repository.
+1. Make sure CI is green on `main`.
+2. Try the exe from that CI run on a real Windows machine:
+   - Toggle it, open Settings, capture a key and switch the mode.
+   - Let a short **Activate for** run out. The *time is up* notification should show.
+   - Turn **Start with Windows** on, then turn Wakeful off under **Startup apps** in Task Manager.
+     The menu and Settings should show *off in Task Manager*. Turn it back on afterwards.
+   - Click **Check for updates** in About, and exit. Then start your usual `Wakeful.exe` once, so
+     that Windows starts that copy at sign-in and not the test one.
+
+## Release notes
+
+Title the release `Wakeful 1.2.3`, the tag's version without the `v`, and use this template:
+
+```markdown
+### What's new
+- **Feature name:** what it does, in one or two sentences, written for users.
+
+### Fixes
+- **What was affected:** what went wrong, and how it behaves now.
+
+### Under the hood
+- Changes users don't see directly, such as the .NET version, the build or security.
+
+### Updating
+Exit Wakeful, replace `Wakeful.exe` with the new one and start it again. Your settings carry over unchanged. If you're on 0.3.0 or later, **About → Check for updates** will tell you this version is out.
+
+**Download:** [Wakeful.exe](https://github.com/Seqbins/Wakeful/releases/latest/download/Wakeful.exe)
+```
+
+- Keep this order, and leave out a section that would be empty.
+- Always end with **Updating** and **Download**, worded exactly as above.
+- A one-time topic can have its own section after **Fixes**, like *Verified builds* in 0.4.0.

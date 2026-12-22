@@ -112,7 +112,7 @@ the last time you entered until Wakeful exits.
 | --- | --- | --- |
 | Interval (seconds) | `59` | From 1 to 3600. Windows' shortest idle timeout is 1 minute, so a value under 60 is enough. |
 | Key to press | `F15` | F13–F24, Shift, Scroll Lock, or **Press a key to capture…** / **Capture…** to choose any other key. Wakeful warns you if the key might type into the app you are using. |
-| Mode | Simulate key press | Or *SetThreadExecutionState*. See [How it works](#how-it-works). |
+| Mode | Simulate a key press | Or **Tell Windows to stay awake**, which sends no input. See [How it works](#how-it-works). |
 | Only press keys when I'm away | Off | Key-press mode only. No presses while you use the mouse or keyboard. Once you have been idle for the set time, Wakeful presses at once and then every interval. |
 | …after *N* seconds without input | `20` | From 1 to 3600. Windows then never sees more than the larger of this and the interval without input, so keep both below the timeout you want to beat. |
 | Start with Windows | Off | Adds `Wakeful` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If you turn Wakeful off under **Startup apps** in Task Manager, the menu and Settings show *off in Task Manager*, and clicking the menu item opens Windows' Startup apps page. Wakeful never changes that switch itself. |
@@ -165,7 +165,7 @@ If Wakeful is already running, starting it again sends the arguments to the runn
 through a named pipe. The new process then exits. For example:
 
 ```bat
-:: Keep awake for the next two hours, then quit
+:: Quit after two hours (stays awake until then, unless Wakeful is Inactive)
 wakeful.exe --exit-after 120
 
 :: Switch the running copy to F16 every 30 seconds

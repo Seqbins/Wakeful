@@ -32,7 +32,7 @@ Wakeful.Core  (net10.0, no UI, unit tested)
 | `TrayApp` | An `ApplicationContext` that owns the `NotifyIcon` and menu, merges saved settings with overrides, and applies changes at once. A one-second WinForms timer drives `--exit-after` and the "Activate for" countdown. Any switch to Inactive ends the countdown; only a countdown running out shows the *time is up* notification. On the first run (no settings file yet) it shows where the cup is and saves the settings, so that tip appears once. |
 | `CustomDurationForm` | The **Activate for → Custom…** window. It checks the hours and minutes as you type and explains what is wrong instead of changing the numbers. |
 | `AboutForm` | Version, links and the **Check for updates** button. It opens with **OK** selected, so <kbd>Enter</kbd> closes it, and closing the window cancels a check that is still running. |
-| `SettingsForm` | The dialog. It is built in code with auto-sizing layout panels, so it scales with DPI. |
+| `SettingsForm` | The dialog. It is built in code with auto-sizing layout panels, so it scales with DPI. Closing it asks first if there are unsaved changes. While it is open, its **Start with Windows** checkbox follows the tray menu and, checked every second, Task Manager's Startup apps. |
 | `SingleInstance` | Holds a `Local\` named mutex. The first instance listens on a per-user named pipe (`PipeOptions.CurrentUserOnly`). Later instances send their `args` as a JSON array and exit. |
 | `StartupRegistration` | Manages the `HKCU\…\Run` value. On launch it rewrites the value if the exe has moved. It also reads, but never changes, the switch Windows keeps for Task Manager's Startup apps (`…\Explorer\StartupApproved\Run`), so the menu and Settings can show *off in Task Manager*. `TrayApp` reaches it through `IStartupEntry`, so tests pass a fake and never change the real Run key. |
 | `TrayIcons` | Loads the embedded `.ico` variant that matches the state and the taskbar theme (`SystemUsesLightTheme`). |
@@ -61,8 +61,9 @@ rely on that.
 effective = overrides.ApplyTo(saved)
 ```
 
-- `saved` comes from `settings.json` and changes only when you save the dialog or toggle
-  **Start with Windows**.
+- `saved` comes from `settings.json` and changes when you save the dialog or toggle **Start with
+  Windows**. At launch, Wakeful also turns **Start with Windows** on in it if its startup entry
+  already exists.
 - `overrides` come from the command line, at launch or forwarded from a second instance. Saving
   the dialog clears the interval, key and mode overrides. The dialog shows the effective values,
   so saving it writes them to `settings.json`.
