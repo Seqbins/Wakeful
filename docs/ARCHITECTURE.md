@@ -38,7 +38,7 @@ Wakeful.Core  (net10.0, no UI, unit tested)
 | `StartupRegistration` | Manages the `HKCU\…\Run` value. On launch it rewrites the value if the exe has moved. It also reads, but never changes, the switch Windows keeps for Task Manager's Startup apps (`…\Explorer\StartupApproved\Run`), so the menu and Settings can show *off in Task Manager*. `TrayApp` reaches it through `IStartupEntry`, so tests pass a fake and never change the real Run key. |
 | `TrayIcons` | Loads the embedded `.ico` variant that matches the state and the taskbar theme (`SystemUsesLightTheme`). |
 | `Theme` | The few text and link colours Wakeful sets itself, in light and dark variants. Windows follow the app theme (`AppsUseLightTheme`) through `Application.SetColorMode(System)`, which is called again on every theme change so the palette stays in step. |
-| `ThemedForm` | The base of all windows. WinForms themes buttons, boxes and the title bar only when their handles are created, so on a theme change an open window recreates its handles and sets its own colours again. What the user typed is kept. |
+| `ThemedForm` | The base of all windows. WinForms themes buttons and boxes only when their handles are created, so on a theme change an open window recreates its handles and sets its own colours and the title bar again. What the user typed is kept. |
 
 ## Threading
 
@@ -48,6 +48,13 @@ UI thread's `SynchronizationContext`, and its `System.Threading.Timer` only *pos
 that context. Every call to the native layer therefore runs on the UI thread. Each start
 increments a generation number, so a tick that was queued before a stop or reconfigure is
 ignored.
+
+## Start-up
+
+`Program` sets the exception mode before anything else that touches WinForms windows. In dark mode,
+`Application.SetColorMode` contacts the first .NET broadcast window it finds, which can belong to
+another Wakeful such as an open help window, and creates a control on the way. The exception mode
+can't be set after that, so the other order made Wakeful end at start without a message.
 
 ## Shutdown
 

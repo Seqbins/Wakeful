@@ -160,7 +160,8 @@ Options can also be written as `--key=F16`, `-key F16` or `/key:F16`, and they a
 Command-line options are **temporary and never saved**. They override your saved settings until you
 exit Wakeful or click **Save** in Settings. The Settings window always shows your saved settings,
 with a note at the top while command-line options are in use. (`--exit-after` keeps counting after
-you save.)
+you save.) Anything you don't give on the command line, such as **Only press keys when I'm away**,
+still comes from your saved settings.
 
 If Wakeful is already running, starting it again sends the arguments to the running copy
 through a named pipe. The new process then exits. For example:

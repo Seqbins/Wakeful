@@ -76,6 +76,10 @@ come out on the second Tuesday of the month.
    - Let a short **Activate for** run out. The *time is up* notification should show.
    - Turn **Start with Windows** on, then turn Wakeful off under **Startup apps** in Task Manager.
      The menu and Settings should show *off in Task Manager*. Turn it back on afterwards.
+   - Switch Windows between light and dark while Settings is open. The whole window should change,
+     including the title bar.
+   - Exit, and in dark mode leave the `--help` window open and start Wakeful. The cup should
+     appear.
    - Click **Check for updates** in About, and exit. Then start your usual `Wakeful.exe` once, so
      that Windows starts that copy at sign-in and not the test one.
 
