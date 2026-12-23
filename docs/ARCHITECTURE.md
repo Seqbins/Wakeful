@@ -37,8 +37,8 @@ Wakeful.Core  (net10.0, no UI, unit tested)
 | `SingleInstance` | Holds a `Local\` named mutex. The first instance listens on a per-user named pipe (`PipeOptions.CurrentUserOnly`). Later instances send their `args` as a JSON array and exit. |
 | `StartupRegistration` | Manages the `HKCU\…\Run` value. On launch it rewrites the value if the exe has moved. It also reads, but never changes, the switch Windows keeps for Task Manager's Startup apps (`…\Explorer\StartupApproved\Run`), so the menu and Settings can show *off in Task Manager*. `TrayApp` reaches it through `IStartupEntry`, so tests pass a fake and never change the real Run key. |
 | `TrayIcons` | Loads the embedded `.ico` variant that matches the state and the taskbar theme (`SystemUsesLightTheme`). |
-| `Theme` | The few text and link colours Wakeful sets itself, in light and dark variants. Windows follow the app theme (`AppsUseLightTheme`) through `Application.SetColorMode(System)`, which is called again on every theme change so the palette stays in step. |
-| `ThemedForm` | The base of all windows. WinForms themes buttons and boxes only when their handles are created, so on a theme change an open window recreates its handles and sets its own colours and the title bar again. What the user typed is kept. |
+| `Theme` | The few text and link colors Wakeful sets itself, in light and dark variants. Windows follow the app theme (`AppsUseLightTheme`) through `Application.SetColorMode(System)`, which is called again on every theme change so the palette stays in step. |
+| `ThemedForm` | The base of all windows. WinForms themes buttons and boxes only when their handles are created, so on a theme change an open window recreates its handles and sets its own colors and the title bar again. What the user typed is kept. |
 
 ## Threading
 
