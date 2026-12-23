@@ -36,7 +36,7 @@ Caffeine.
 - **Presses a harmless key.** **F15** every **59 s** by default. You choose the key and the interval, and keys with side effects are refused.
 - **Only when you're away (optional).** Waits while you use the mouse or keyboard, so nothing reaches your game or app.
 - **Activate for a set time.** From 1 minute to 24 hours. Then it turns itself off and tells you.
-- **No-input mode.** Asks Windows to stay awake instead, without pressing anything.
+- **Tell Windows to stay awake.** The other mode: it keeps the PC on without pressing anything.
 - **Light and dark.** The cup and Wakeful's windows follow your Windows theme (dark windows need Windows 11).
 - **Start with Windows.** One click in the tray menu, no admin rights needed.
 - **Command line** for scripts and shortcuts.
@@ -174,7 +174,7 @@ wakeful.exe [seconds] [--key NAME] [--mode key|stes] [--startoff] [--exit-after 
 | --- | --- | --- |
 | `seconds` | `wakeful.exe 30` | The interval between keep-awake pulses, from 1 to 3600 seconds. |
 | `--key NAME` | `--key F16` | The key to press. Use a name (`F13`–`F24`, `Shift`, `ScrollLock`, `A`, `Space`…) or a hex virtual-key code (`0x7F`). It uses key-press mode for this run, unless you also give `--mode stes`, which ignores the key. |
-| `--mode key\|stes` | `--mode stes` | `key` simulates a key press. `stes` calls `SetThreadExecutionState` and sends no input. |
+| `--mode key\|stes` | `--mode stes` | `key` simulates a key press. `stes` tells Windows to stay awake, without any input. |
 | `--startoff` | `--startoff` | Starts inactive (the empty cup). |
 | `--exit-after MINUTES` | `--exit-after 90` | Exits after this many minutes, from 1 to 43200 (30 days). The tooltip counts down. |
 | `--help` | `--help` | Opens a small help window. |
@@ -232,7 +232,7 @@ also counts Wakeful's own presses, so right after each press Wakeful reads the e
 Windows recorded for it. Any input with a different time is you, so moving the mouse, clicking
 or typing pauses the presses within about a second. No keyboard hook is installed.
 
-### 2. `SetThreadExecutionState` (no input)
+### 2. Tell Windows to stay awake (no input)
 
 When Wakeful becomes active, it calls [`SetThreadExecutionState`][stes] with
 `ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED`. It renews the call every interval
