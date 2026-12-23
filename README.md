@@ -48,21 +48,26 @@ Caffeine.
 1. Download **[Wakeful.exe](https://github.com/Seqbins/Wakeful/releases/latest/download/Wakeful.exe)**.
    This link always gets the newest version. Older versions are on the
    [releases page](https://github.com/Seqbins/Wakeful/releases).
-2. Optional: check the download. Compare its hash with the SHA-256 digest GitHub shows next to
-   the file on the release page:
-   ```powershell
-   Get-FileHash .\Wakeful.exe -Algorithm SHA256
-   ```
-   Releases from 0.4.0 on also carry a signed build attestation, which proves the exe was built
-   by this repository's GitHub Actions workflow and shows from which commit. With the
-   [GitHub CLI](https://cli.github.com/) installed:
-   ```powershell
-   gh attestation verify .\Wakeful.exe --repo Seqbins/Wakeful
-   ```
-3. Put the exe anywhere you like, such as `%LOCALAPPDATA%\Programs\Wakeful\`, and run it.
-   Wakeful has no window: it appears as a cup in the tray. Windows 11 may hide it under the
-   **^** button at first, so the first run shows a short tip. Drag the cup out of the **^**
-   menu to keep it visible.
+2. Put it anywhere you like, such as `%LOCALAPPDATA%\Programs\Wakeful\`, and run it. Windows
+   SmartScreen may warn you the first time, because the exe isn't code-signed: choose
+   **More info → Run anyway**.
+3. Look for the cup in the tray; there is no main window. Windows 11 may hide it under the **^**
+   button. Drag it out of that menu to keep it visible.
+
+**To check the download** (optional), compare its hash with the SHA-256 digest GitHub shows next
+to the file on the release page:
+
+```powershell
+Get-FileHash .\Wakeful.exe -Algorithm SHA256
+```
+
+Releases from 0.4.0 on also carry a signed build attestation, which proves the exe was built by
+this repository's GitHub Actions workflow and shows from which commit. With the
+[GitHub CLI](https://cli.github.com/) installed:
+
+```powershell
+gh attestation verify .\Wakeful.exe --repo Seqbins/Wakeful
+```
 
 **To see if there's a new version**, open **About** and click **Check for updates**. If one is
 available, **Download** opens its release page.
@@ -72,12 +77,17 @@ and start it again. Windows locks the file while Wakeful is running. Your settin
 **Start with Windows** carry over. To see which version you have, open **About**, or check the
 exe's **Properties → Details**.
 
-The exe isn't code-signed, so Windows SmartScreen may warn you the first time you run it.
-Choose **More info → Run anyway**, or build it yourself from source (see below).
-
-To uninstall Wakeful, untick **Start with Windows**, exit the app, and delete the exe and the
+**To uninstall**, untick **Start with Windows**, exit the app, and delete the exe and the
 `%APPDATA%\Wakeful` folder. If the menu says *off in Task Manager*, click it and turn Wakeful on
 in Windows first, so that you can untick it.
+
+## Before you use it
+
+- **Work or school:** check that the rules allow a tool like this.
+- **Games:** some don't allow simulated key presses or avoiding AFK kicks, and could ban you. If
+  you're not sure, exit Wakeful while you play.
+- **Your PC stays unlocked.** Press <kbd>Win</kbd>+<kbd>L</kbd> when others can get to it.
+- **Laptops on battery:** they don't go to sleep while Wakeful is on, so the battery can run empty.
 
 ## Usage
 
@@ -86,6 +96,22 @@ in Windows first, so that you can untick it.
 | **Double-click** the tray cup | Switches between Active (a full, steaming cup) and Inactive (an empty cup). |
 | **Right-click** the tray cup | Opens the menu: **Active** ☑, **Activate for** ▸, **Settings…**, **Start with Windows** ☑, **About**, **Exit**. |
 | Hover over the cup | Shows the state (including *paused while you use the PC*), the key and interval, the time left on an **Activate for** countdown, and the time left if `--exit-after` is set. |
+
+### Which mode?
+
+**Simulate a key press** is the default and does the most. **Tell Windows to stay awake** presses
+nothing. You choose the mode in Settings.
+
+| | Simulate a key press | Tell Windows to stay awake |
+| --- | :---: | :---: |
+| Prevents sleep | ✅ | ✅ |
+| Keeps the display on | ✅ | ✅ |
+| Prevents the screen saver or auto-lock | ✅ | ❌ |
+| Keeps chat status *Available* | ✅ | ❌ |
+| Sends no input to other apps | ❌ | ✅ |
+| Works while an app running as administrator is in front | ❌ | ✅ |
+
+[How it works](#how-it-works) explains both modes in detail.
 
 ### Activate for
 
@@ -217,18 +243,6 @@ an app to say "don't sleep right now", and it is what video players use.
 - ✅ Stops system sleep and the display turning off. The request appears in `powercfg /requests`.
 - ⚠️ It doesn't reset the idle timer. The screen saver can still start, the "lock after
   inactivity" policy still applies, and chat apps can still mark you as *Away*.
-
-| | Key press | SetThreadExecutionState |
-| --- | :---: | :---: |
-| Prevents sleep | ✅ | ✅ |
-| Keeps the display on | ✅ | ✅ |
-| Prevents the screen saver or auto-lock | ✅ | ❌ |
-| Keeps chat status *Available* | ✅ | ❌ |
-| Sends no input to other apps | ❌ | ✅ |
-| Works while an app running as administrator is in front | ❌ | ✅ |
-
-> Only use Wakeful where your organization's policies allow it. Locking a PC that you leave
-> unattended is still a good habit: press <kbd>Win</kbd>+<kbd>L</kbd>.
 
 [sendinput]: https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput
 [lastinput]: https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getlastinputinfo
