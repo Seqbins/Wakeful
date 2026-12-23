@@ -195,8 +195,9 @@ the chosen key. Windows treats this injected input like real typing, so it reset
   defaults: almost no keyboard has them. Shift is also harmless. Wakeful presses Scroll Lock and
   other lock keys twice, so their state does not change.
 - ⚠️ Windows' *User Interface Privilege Isolation* blocks input sent to an app running as
-  administrator, so the press may not count while such an app has focus. The same applies on
-  the UAC prompt and the lock screen. Wakeful shows a notification when Windows blocks a press.
+  administrator, so the press doesn't count while such an app is in front. The same applies on
+  the UAC prompt and the lock screen. Windows doesn't always tell Wakeful about it, so you may not
+  see a notification: before you leave, click a normal window or the taskbar.
 - ⚠️ Some games and remote-desktop tools may react to the injected key.
 
 **Only press keys when I'm away** avoids the key reaching your apps at all while you work. Each
@@ -224,7 +225,7 @@ an app to say "don't sleep right now", and it is what video players use.
 | Prevents the screen saver or auto-lock | ✅ | ❌ |
 | Keeps chat status *Available* | ✅ | ❌ |
 | Sends no input to other apps | ❌ | ✅ |
-| Works with an elevated window in focus | ⚠️ | ✅ |
+| Works while an app running as administrator is in front | ❌ | ✅ |
 
 > Only use Wakeful where your organization's policies allow it. Locking a PC that you leave
 > unattended is still a good habit: press <kbd>Win</kbd>+<kbd>L</kbd>.
