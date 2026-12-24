@@ -38,6 +38,7 @@ internal sealed class TrayApp : ApplicationContext
     // and the last custom time only live as long as this run of Wakeful.
     private TimeSpan _lastCustomDuration = TimeSpan.FromMinutes(90);
     private bool _exiting;
+    private bool _sessionLocked;
 
     /// <param name="countdown">The "Activate for" countdown; tests pass one with a fake clock.</param>
     /// <param name="startup">The Start with Windows entry; tests pass a fake so the real one is never changed.</param>
@@ -81,6 +82,7 @@ internal sealed class TrayApp : ApplicationContext
         _service = new KeepAwakeService(new WindowsKeepAwakeNative(), KeepAwakeOptions.FromSettings(Effective), _ui);
         _service.StateChanged += (_, _) => OnServiceStateChanged();
         _service.PulseFailed += OnPulseFailed;
+        _service.KeyPressBlocked += (_, _) => OnKeyPressBlocked();
 
         _notifyIcon = new NotifyIcon
         {
@@ -102,6 +104,7 @@ internal sealed class TrayApp : ApplicationContext
 
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
 
         SyncStartupEntry();
 
@@ -131,6 +134,10 @@ internal sealed class TrayApp : ApplicationContext
     }
 
     internal bool IsActiveForTests => _service.IsActive;
+
+    internal void KeyPressBlockedForTests() => OnKeyPressBlocked();
+
+    internal void SessionSwitchForTests(SessionSwitchReason reason) => OnSessionSwitch(this, new SessionSwitchEventArgs(reason));
 
     internal bool ClockRunningForTests => _clockTimer.Enabled;
 
@@ -175,6 +182,7 @@ internal sealed class TrayApp : ApplicationContext
 
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+            SystemEvents.SessionSwitch -= OnSessionSwitch;
 
             _settingsForm?.CloseWithoutPrompt();
             _aboutForm?.Close();
@@ -348,7 +356,7 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         // Shows the user's own settings if the file can be opened by now.
-        ReloadUnopenedSettings();
+        var opened = ReloadUnopenedSettings();
         // The saved values, not the ones from the command line: what it shows is what Save saves.
         _settingsForm = new SettingsForm(_saved, _store.FilePath, settings => TrySaveSettings(settings, clearOverrides: true), _startup);
         _settingsForm.FormClosed += (_, _) =>
@@ -357,6 +365,11 @@ internal sealed class TrayApp : ApplicationContext
             _settingsForm = null;
         };
         _settingsForm.ShowCommandLineNote(DescribeCommandLineOptions());
+        if (!opened)
+        {
+            _settingsForm.ShowFileWarning();
+        }
+
         _settingsForm.Show();
         _settingsForm.Activate();
     }
@@ -569,20 +582,33 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         _lastFailureNoticeUtc = DateTime.UtcNow;
-        ShowBalloon("Wakeful could not keep the PC awake", DescribeFailure(e.Error, _service.Options.Mode), ToolTipIcon.Warning);
+        ShowBalloon("Wakeful could not keep the PC awake", DescribeFailure(e.Error), ToolTipIcon.Warning);
     }
 
-    internal static string DescribeFailure(Exception error, KeepAwakeMode mode)
+    internal static string DescribeFailure(Exception error) => error is Win32Exception
+        ? "Windows didn't accept the request to stay awake. Wakeful will try again."
+        : error.Message;
+
+    /// <summary>
+    /// Windows drops the key presses while an app running as administrator is in front. Said once
+    /// each time the user is away. On the lock screen presses are blocked too, but nothing is wrong
+    /// there: the user locked the PC.
+    /// </summary>
+    private void OnKeyPressBlocked()
     {
-        if (error is not Win32Exception)
+        if (!_sessionLocked)
         {
-            return error.Message;
+            ShowBalloon(
+                "Key presses are blocked",
+                "An app running as administrator is in front, so Windows blocks Wakeful's key presses. Before you leave, click another window or the taskbar.",
+                ToolTipIcon.Warning);
         }
-
-        return mode == KeepAwakeMode.KeyPress
-            ? "Windows blocked the simulated key press. This happens while an app running as administrator, a UAC prompt or the lock screen has focus."
-            : "Windows didn't accept the request to stay awake. Wakeful will try again.";
     }
+
+    private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e) =>
+        _sessionLocked = e.Reason is SessionSwitchReason.SessionLock
+            or SessionSwitchReason.ConsoleDisconnect
+            or SessionSwitchReason.RemoteDisconnect;
 
     private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
     {
@@ -661,18 +687,22 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 
-    /// <summary>What command-line options make Wakeful do, or null when none change the saved settings.</summary>
-    private string? DescribeCommandLineOptions() => Effective.Equals(_saved) ? null : DescribeAction();
-
-    private string DescribeAction()
+    /// <summary>What command-line options make Wakeful do, or null when they change nothing.</summary>
+    private string? DescribeCommandLineOptions()
     {
-        var options = _service.Options;
-        var seconds = (int)options.Interval.TotalSeconds;
+        var action = DescribeAction(KeepAwakeOptions.FromSettings(Effective));
+        return action == DescribeAction(KeepAwakeOptions.FromSettings(_saved)) ? null : action;
+    }
+
+    /// <summary>What Wakeful does while it is active, for the tooltip and the note in Settings.</summary>
+    private static string DescribeAction(KeepAwakeOptions options)
+    {
         if (options.Mode == KeepAwakeMode.ExecutionState)
         {
-            return $"execution state, renewed every {seconds} s";
+            return "tells Windows to stay awake";
         }
 
+        var seconds = (int)options.Interval.TotalSeconds;
         return options.IdleThreshold is { } idle
             ? $"{options.Key.DisplayName} every {seconds} s after {(int)idle.TotalSeconds} s idle"
             : $"presses {options.Key.DisplayName} every {seconds} s";
@@ -688,7 +718,7 @@ internal sealed class TrayApp : ApplicationContext
             state += $" ({ActiveCountdown.FormatRemaining(_countdown.Remaining)})";
         }
 
-        return $"{state}\n({DescribeAction()})";
+        return $"{state}\n({DescribeAction(_service.Options)})";
     }
 
     private void ShowBalloon(string title, string text, ToolTipIcon icon)

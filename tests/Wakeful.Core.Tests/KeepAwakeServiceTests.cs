@@ -12,6 +12,12 @@ public sealed class KeepAwakeServiceTests
 
         public bool FailKeyPress { get; set; }
 
+        /// <summary>An app running as administrator is in front: Windows drops the press without a word.</summary>
+        public bool Blocked { get; set; }
+
+        /// <summary>The lock screen or a UAC prompt: Windows refuses the press.</summary>
+        public bool Refused { get; set; }
+
         /// <summary>The fake GetTickCount clock.</summary>
         public uint Now { get; set; } = 1_000;
 
@@ -74,6 +80,16 @@ public sealed class KeepAwakeServiceTests
             {
                 Calls.Add("key:" + key.Name);
                 PressTimes.Add(Now);
+            }
+
+            if (Refused)
+            {
+                throw new System.ComponentModel.Win32Exception(5);
+            }
+
+            if (Blocked)
+            {
+                return;
             }
 
             if (StampLate)
@@ -262,7 +278,7 @@ public sealed class KeepAwakeServiceTests
     {
         var options = KeepAwakeOptions.FromSettings(new AppSettings { IntervalSeconds = 30, Key = "f20", Mode = KeepAwakeMode.ExecutionState });
 
-        Assert.Equal(TimeSpan.FromSeconds(30), options.Interval);
+        Assert.Equal(TimeSpan.FromSeconds(59), options.Interval); // renewals don't follow the interval
         Assert.Equal("F20", options.Key.Name);
         Assert.Equal(KeepAwakeMode.ExecutionState, options.Mode);
     }
@@ -445,7 +461,7 @@ public sealed class KeepAwakeServiceTests
     }
 
     [Fact]
-    public void Only_when_idle_recognises_its_own_press_when_windows_records_it_late()
+    public void Only_when_idle_recognizes_its_own_press_when_windows_records_it_late()
     {
         var native = new FakeNative { StampLate = true };
         var start = native.Now;
@@ -455,5 +471,161 @@ public sealed class KeepAwakeServiceTests
         RunSeconds(service, native, 120);
 
         Assert.Equal([20u, 50u, 80u, 110u], native.PressTimes.Select(t => (t - start) / 1000));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_blocked_press_is_reported_once_and_tried_again_every_second(bool refused)
+    {
+        var native = new FakeNative { Blocked = !refused, Refused = refused };
+        var start = native.Now;
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 240, idleSeconds: 240));
+        var reports = 0;
+        service.KeyPressBlocked += (_, _) => reports++;
+        service.PulseFailed += (_, _) => Assert.Fail("a refused press is a blocked press, not an error");
+        service.Start();
+
+        RunSeconds(service, native, 300);
+        Assert.True(service.IsBlocked);
+        Assert.Equal(1, reports);
+        Assert.Equal(240u, (native.PressTimes[0] - start) / 1000);
+        Assert.Equal(61, native.PressTimes.Count); // at 240 s, then every second up to 300 s
+
+        native.Blocked = native.Refused = false; // a normal window comes to the front
+        RunSeconds(service, native, 2);
+        Assert.False(service.IsBlocked);
+        var pressed = native.PressTimes.Count;
+        RunSeconds(service, native, 200);
+        Assert.Equal(pressed, native.PressTimes.Count); // back to the usual interval
+        Assert.Equal(1, reports);
+    }
+
+    [Fact]
+    public void A_block_is_reported_again_after_the_user_has_been_back()
+    {
+        var native = new FakeNative { Blocked = true };
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 30, idleSeconds: 20));
+        var reports = 0;
+        service.KeyPressBlocked += (_, _) => reports++;
+        service.Start();
+
+        RunSeconds(service, native, 60);
+        Assert.Equal(1, reports);
+
+        RunSeconds(service, native, 5, _ => { native.Now += 500; native.UserInput(); });
+        Assert.False(service.IsBlocked);
+        Assert.Equal(1, reports);
+
+        RunSeconds(service, native, 60);
+        Assert.Equal(2, reports);
+    }
+
+    /// <summary>
+    /// Regression: while blocked, input right after one of the tries was mistaken for that press, so
+    /// Wakeful pressed again although the user was back.
+    /// </summary>
+    [Fact]
+    public void Input_right_after_a_blocked_try_is_the_user()
+    {
+        var native = new FakeNative { Blocked = true };
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 30, idleSeconds: 20));
+        service.Start();
+        RunSeconds(service, native, 60);
+        var tries = native.PressTimes.Count;
+
+        native.LastInput = native.Now + 50; // 50 ms after the last try
+        RunSeconds(service, native, 19);
+
+        Assert.Equal(tries, native.PressTimes.Count);
+        Assert.True(service.IsWaitingForIdle);
+    }
+
+    [Fact]
+    public void A_press_that_Windows_records_late_is_not_blocked()
+    {
+        var native = new FakeNative { StampLate = true };
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 30, idleSeconds: 20));
+        service.KeyPressBlocked += (_, _) => Assert.Fail("not blocked");
+        service.Start();
+
+        RunSeconds(service, native, 120);
+
+        Assert.Equal(4, native.PressTimes.Count);
+    }
+
+    /// <summary>
+    /// Without "only when I'm away" the service checks a press a second later, so here each pulse
+    /// stands for one second while it is checking.
+    /// </summary>
+    [Fact]
+    public void Pressing_on_every_interval_also_notices_a_block()
+    {
+        var native = new FakeNative { Blocked = true };
+        using var service = new KeepAwakeService(native, Options(KeepAwakeMode.KeyPress));
+        var reports = 0;
+        service.KeyPressBlocked += (_, _) => reports++;
+        service.Start();
+
+        RunSeconds(service, native, 60);
+        Assert.True(service.IsBlocked);
+        Assert.Equal(0, reports); // may still be reading in that window
+
+        RunSeconds(service, native, 90);
+        Assert.Equal(1, reports);
+
+        native.UserInput(); // the user is back
+        RunSeconds(service, native, 1, _ => native.UserInput());
+        Assert.False(service.IsBlocked);
+
+        native.Blocked = false;
+        RunSeconds(service, native, 3);
+        Assert.False(service.IsBlocked);
+        Assert.Equal(1, reports);
+    }
+
+    [Fact]
+    public async Task After_a_block_the_timer_goes_back_to_the_interval()
+    {
+        var native = new RealClockNative { Blocked = true };
+        using var service = new KeepAwakeService(native, Options(KeepAwakeMode.KeyPress, TimeSpan.FromMilliseconds(300)));
+        service.Start();
+        await Task.Delay(1_000);
+        Assert.True(service.IsBlocked);
+
+        native.Blocked = false;
+        await Task.Delay(1_000);
+        Assert.False(service.IsBlocked);
+        var before = native.Presses;
+        await Task.Delay(1_500);
+
+        Assert.InRange(native.Presses - before, 2, 7); // about 5
+    }
+
+    private sealed class RealClockNative : IKeepAwakeNative
+    {
+        private uint _lastInput = unchecked((uint)Environment.TickCount);
+        private int _presses;
+
+        public volatile bool Blocked;
+
+        public int Presses => Volatile.Read(ref _presses);
+
+        public uint GetLastInputTick() => _lastInput;
+
+        public uint GetTickCount() => unchecked((uint)Environment.TickCount);
+
+        public void SetKeepAwake(bool keepAwake)
+        {
+        }
+
+        public void SendKeyPress(VirtualKey key)
+        {
+            Interlocked.Increment(ref _presses);
+            if (!Blocked)
+            {
+                _lastInput = GetTickCount();
+            }
+        }
     }
 }

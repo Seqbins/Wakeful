@@ -5,7 +5,7 @@ using Wakeful.Core;
 
 namespace Wakeful;
 
-/// <summary>Small About window: version, update check, licence, project link and where settings live.</summary>
+/// <summary>Small About window: version, update check, license, project link and where settings live.</summary>
 internal sealed class AboutForm : ThemedForm
 {
     public const string ProjectUrl = "https://github.com/Seqbins/Wakeful";
@@ -17,7 +17,7 @@ internal sealed class AboutForm : ThemedForm
     private readonly LinkLabel _site = new() { Text = ProjectUrl, AutoSize = true };
     private readonly LinkLabel _settingsLink = new() { Text = "Open settings folder", AutoSize = true, Margin = new Padding(3, 3, 3, 12) };
     private readonly PictureBox _logo = new() { SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(48, 48), Margin = new Padding(0, 0, 16, 0) };
-    private Func<Color> _statusColour = () => Theme.HintText;
+    private Func<Color> _statusColor = () => Theme.HintText;
     private string? _updatePage;
 
     internal Button CheckButtonForTests => _checkButton;
@@ -109,7 +109,7 @@ internal sealed class AboutForm : ThemedForm
         ApplyTheme();
     }
 
-    protected override void ApplyThemeColours()
+    protected override void ApplyThemeColors()
     {
         var old = _logo.Image;
         _logo.Image = TrayIcons.WindowImage(64);
@@ -117,7 +117,7 @@ internal sealed class AboutForm : ThemedForm
         Theme.StyleLink(_site);
         Theme.StyleLink(_settingsLink);
         Theme.StyleLink(_updateStatus);
-        _updateStatus.ForeColor = _statusColour();
+        _updateStatus.ForeColor = _statusColor();
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
@@ -184,10 +184,10 @@ internal sealed class AboutForm : ThemedForm
     }
 
     /// <summary>Shows <paramref name="text"/>, followed by a link when <paramref name="linkText"/> is given.</summary>
-    private void ShowStatus(string text, Func<Color> colour, string? linkText = null, string? page = null)
+    private void ShowStatus(string text, Func<Color> color, string? linkText = null, string? page = null)
     {
-        _statusColour = colour;
-        _updateStatus.ForeColor = colour();
+        _statusColor = color;
+        _updateStatus.ForeColor = color();
         _updatePage = page;
         if (linkText is null)
         {

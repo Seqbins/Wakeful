@@ -84,7 +84,7 @@ internal sealed class CustomDurationForm : ThemedForm
         ApplyTheme();
     }
 
-    protected override void ApplyThemeColours() => UpdateMessage();
+    protected override void ApplyThemeColors() => UpdateMessage();
 
     protected override void OnShown(EventArgs e)
     {

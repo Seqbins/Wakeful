@@ -47,7 +47,7 @@ public static class KeyStrokeBuilder
 [SupportedOSPlatform("windows")]
 public sealed partial class WindowsKeepAwakeNative : IKeepAwakeNative
 {
-    /// <summary>Tag placed in <c>dwExtraInfo</c> so Wakeful's own input can be recognised ("WAKE").</summary>
+    /// <summary>Tag placed in <c>dwExtraInfo</c> so Wakeful's own input can be recognized ("WAKE").</summary>
     public const nuint ExtraInfoTag = 0x57414B45;
 
     private const uint InputKeyboard = 1;

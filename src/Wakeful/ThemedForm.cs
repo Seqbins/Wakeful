@@ -20,17 +20,17 @@ internal abstract class ThemedForm : Form
     }
 
     /// <summary>
-    /// Sets the icon and the colours Wakeful picks itself. Each window calls this at the end of its
+    /// Sets the icon and the colors Wakeful picks itself. Each window calls this at the end of its
     /// constructor; it runs again after every theme change.
     /// </summary>
     protected void ApplyTheme()
     {
         Icon = TrayIcons.WindowIcon();
-        ApplyThemeColours();
+        ApplyThemeColors();
     }
 
-    /// <summary>Sets the window's own colours and pictures for the current theme.</summary>
-    protected abstract void ApplyThemeColours();
+    /// <summary>Sets the window's own colors and pictures for the current theme.</summary>
+    protected abstract void ApplyThemeColors();
 
     /// <summary>Rebuilds the window when the theme is no longer the one it was built for.</summary>
     internal void FollowTheme()
@@ -58,7 +58,7 @@ internal abstract class ThemedForm : Form
 
     /// <summary>
     /// Buttons remember how they were drawn and text boxes their background, both from the old
-    /// theme. They forget it only when the style or colour changes, so change it and set it back.
+    /// theme. They forget it only when the style or color changes, so change it and set it back.
     /// </summary>
     private static void DropOldLook(Control parent)
     {

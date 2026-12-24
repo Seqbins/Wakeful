@@ -63,7 +63,7 @@ internal sealed class HelpForm : ThemedForm
 
     internal Label? ErrorLabelForTests { get; }
 
-    protected override void ApplyThemeColours()
+    protected override void ApplyThemeColors()
     {
         _notes.ForeColor = Theme.HintText;
         if (ErrorLabelForTests is not null)

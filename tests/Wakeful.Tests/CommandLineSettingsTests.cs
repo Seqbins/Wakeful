@@ -65,6 +65,21 @@ public sealed class CommandLineSettingsTests
         Assert.Equal(59, form.IntervalBoxForTests.Value);
     });
 
+    [Fact]
+    public void Seconds_are_accepted_and_ignored_in_stay_awake_mode() => WithApp((app, _) =>
+    {
+        app.ForwardArgumentsForTests("1740", "--mode", "stes");
+        Assert.Contains("(tells Windows to stay awake)", app.TooltipForTests, StringComparison.Ordinal);
+
+        var form = OpenSettings(app);
+        Assert.Contains("(tells Windows to stay awake)", form.CommandLineNoteForTests.Text, StringComparison.Ordinal);
+        form.NoInputModeForTests.Checked = true;
+        form.SaveButtonForTests.PerformClick();
+
+        app.ForwardArgumentsForTests("1740"); // changes nothing in this mode, so there is nothing to note
+        Assert.False(OpenSettings(app).CommandLineNoteForTests.Visible);
+    });
+
     private static SettingsForm OpenSettings(TrayApp app)
     {
         app.ShowSettingsForTests();

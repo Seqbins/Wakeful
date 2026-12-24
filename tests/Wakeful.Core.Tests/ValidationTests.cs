@@ -175,7 +175,7 @@ public sealed class KeyValidationTests
     }
 
     [Fact]
-    public void Normalize_fixes_bad_values_and_canonicalises_the_key()
+    public void Normalize_fixes_bad_values_and_canonicalizes_the_key()
     {
         var normalized = SettingsValidator.Normalize(new AppSettings { IntervalSeconds = -5, Key = "scroll" });
 

@@ -1,0 +1,65 @@
+using Microsoft.Win32;
+using Wakeful.Core;
+
+namespace Wakeful.Tests;
+
+/// <summary>Blocked key presses, and a settings file that another program has locked.</summary>
+public sealed class BlockedAndLockedTests
+{
+    [Fact]
+    public void Blocked_key_presses_are_explained_but_not_on_the_lock_screen() => WithFolder(path => StaThread.Run(() =>
+    {
+        var store = new SettingsStore(path);
+        store.Save(new AppSettings { StartInactive = true });
+        using var app = new TrayApp(store, store.Load(), new CommandLineOptions(), instance: null, startup: new FakeStartupEntry());
+
+        app.SessionSwitchForTests(SessionSwitchReason.SessionLock);
+        app.KeyPressBlockedForTests();
+        Assert.Null(app.LastBalloonForTests);
+
+        app.SessionSwitchForTests(SessionSwitchReason.SessionUnlock);
+        app.KeyPressBlockedForTests();
+        Assert.Equal("Key presses are blocked", app.LastBalloonForTests?.Title);
+        Assert.Contains("administrator", app.LastBalloonForTests?.Text, StringComparison.Ordinal);
+        app.ExitThread();
+    }));
+
+    [Fact]
+    public void Settings_warns_while_the_file_is_locked_and_not_after() => WithFolder(path => StaThread.Run(() =>
+    {
+        new SettingsStore(path).Save(new AppSettings { IntervalSeconds = 1740, StartInactive = true });
+        var store = new SettingsStore(path);
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var defaults = store.Load();
+            defaults.StartInactive = true; // never simulates key presses in tests
+            using var app = new TrayApp(store, defaults, new CommandLineOptions(), instance: null, startup: new FakeStartupEntry());
+            app.ShowSettingsForTests();
+            Assert.True(app.SettingsFormForTests!.FileWarningForTests.Visible);
+            Assert.Equal(59, app.SettingsFormForTests.IntervalBoxForTests.Value);
+            app.ExitThread();
+        }
+
+        using var later = new TrayApp(store, new AppSettings { StartInactive = true }, new CommandLineOptions(), instance: null, startup: new FakeStartupEntry());
+        later.ShowSettingsForTests();
+        Assert.False(later.SettingsFormForTests!.FileWarningForTests.Visible);
+        Assert.Equal(1740, later.SettingsFormForTests.IntervalBoxForTests.Value);
+        later.ExitThread();
+    }));
+
+    private static void WithFolder(Action<string> test)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "wakeful-ui-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            test(Path.Combine(folder, "settings.json"));
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+}

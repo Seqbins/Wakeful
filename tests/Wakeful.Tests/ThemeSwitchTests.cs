@@ -22,7 +22,7 @@ public sealed class WindowsThemeGroup;
 
 /// <summary>
 /// Switches the real Windows theme while Wakeful's windows are open. Only clear faults fail it,
-/// such as button text nobody can read or a title bar in the wrong colour, not exact pixels.
+/// such as button text nobody can read or a title bar in the wrong color, not exact pixels.
 /// </summary>
 [Collection("Windows theme")]
 public sealed class ThemeSwitchTests
@@ -136,9 +136,9 @@ public sealed class ThemeSwitchTests
         return result;
     }
 
-    private static int Brightness(Color colour) => ((colour.R * 299) + (colour.G * 587) + (colour.B * 114)) / 1000;
+    private static int Brightness(Color color) => ((color.R * 299) + (color.G * 587) + (color.B * 114)) / 1000;
 
-    private static bool IsDark(Color colour) => Brightness(colour) < 128;
+    private static bool IsDark(Color color) => Brightness(color) < 128;
 
     private static IEnumerable<Control> Descendants(Control parent) =>
         parent.Controls.Cast<Control>().SelectMany(c => Descendants(c).Prepend(c));

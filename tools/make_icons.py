@@ -22,7 +22,7 @@ ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 SUPERSAMPLE = 8
 
 PALETTES = {
-    # taskbar theme -> stroke colour, coffee colour, steam colour
+    # taskbar theme -> stroke color, coffee color, steam color
     "dark": ((245, 245, 245, 255), (214, 150, 86, 255), (245, 245, 245, 230)),
     "light": ((32, 32, 32, 255), (140, 86, 40, 255), (32, 32, 32, 220)),
 }
@@ -102,7 +102,7 @@ def main():
     app_frames = [draw_cup(n, stroke, coffee, steam, True, cup_body=(255, 255, 255, 255)) for n in ICO_SIZES]
     save_ico(ASSETS / "wakeful.ico", app_frames)
 
-    # Preview: each variant at 16, 24, 32 and 64 px on its taskbar colour.
+    # Preview: each variant at 16, 24, 32 and 64 px on its taskbar color.
     shown = [16, 24, 32, 64]
     cell = 80
     sheet = Image.new("RGBA", (cell * len(shown) * 2, cell * 2), (0, 0, 0, 0))

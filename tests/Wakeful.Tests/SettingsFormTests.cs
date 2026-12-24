@@ -147,6 +147,38 @@ public sealed class SettingsFormTests
     });
 
     [Fact]
+    public void Stay_awake_mode_grays_out_the_interval_and_keeps_the_number()
+    {
+        AppSettings? saved = null;
+        StaThread.Run(() =>
+        {
+            using var form = new SettingsForm(new AppSettings { IntervalSeconds = 1740 }, SettingsPath, s => { saved = s; return SaveResult.Ok; });
+            form.Show();
+            Assert.True(form.IntervalBoxForTests.Enabled);
+
+            form.NoInputModeForTests.Checked = true;
+
+            Assert.False(form.IntervalBoxForTests.Enabled);
+            Assert.Equal(1740, form.IntervalBoxForTests.Value);
+            form.SaveButtonForTests.PerformClick();
+        });
+
+        Assert.Equal(1740, saved?.IntervalSeconds);
+    }
+
+    [Theory]
+    [InlineData(246, 240, "First press after 240 s away, then every 246 s. Longest time without input: about 246 s.")]
+    [InlineData(1, 240, "First press after 240 s away, then every 1 s. Longest time without input: about 240 s.")]
+    public void The_hint_explains_both_numbers(int interval, int idle, string expected) => StaThread.Run(() =>
+    {
+        using var form = new SettingsForm(new AppSettings { OnlyWhenIdle = true, IntervalSeconds = interval, IdleSeconds = idle }, SettingsPath, _ => SaveResult.Ok);
+        form.Show();
+
+        Assert.Equal(expected, form.IdleHintForTests.Text);
+        form.CloseWithoutPrompt();
+    });
+
+    [Fact]
     public void Tab_reaches_Save_before_Cancel() => StaThread.Run(() =>
     {
         using var form = new SettingsForm(new AppSettings(), SettingsPath, _ => SaveResult.Ok);

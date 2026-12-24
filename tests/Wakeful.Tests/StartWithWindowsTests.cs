@@ -165,15 +165,6 @@ public sealed class StartWithWindowsTests
     public void Reads_the_Startup_apps_switch(object? value, bool turnedOff) =>
         Assert.Equal(turnedOff, StartupRegistration.MeansTurnedOff(value));
 
-    [Fact]
-    public void A_failure_is_explained_for_the_mode_in_use()
-    {
-        var error = new System.ComponentModel.Win32Exception(5);
-
-        Assert.Contains("key press", TrayApp.DescribeFailure(error, KeepAwakeMode.KeyPress), StringComparison.Ordinal);
-        Assert.DoesNotContain("key press", TrayApp.DescribeFailure(error, KeepAwakeMode.ExecutionState), StringComparison.Ordinal);
-    }
-
     /// <summary>Lets the window's timer run until <paramref name="condition"/> is true.</summary>
     private static void WaitUntil(Func<bool> condition)
     {

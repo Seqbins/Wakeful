@@ -134,11 +134,11 @@ the last time you entered until Wakeful exits.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| Interval (seconds) | `59` | From 1 to 3600. Windows' shortest idle timeout is 1 minute, so a value under 60 is enough. |
+| Interval (seconds) | `59` | From 1 to 3600. Key-press mode only. Windows' shortest idle timeout is 1 minute, so a value under 60 is enough. |
 | Key to press | `F15` | F13–F24, Shift, Scroll Lock, or **Press a key to capture…** / **Capture…** to choose any other key. Wakeful warns you if the key might type into the app you are using, and refuses the Windows and Sleep keys, media and volume keys, and mouse buttons. |
 | Mode | Simulate a key press | Or **Tell Windows to stay awake**, which sends no input. See [How it works](#how-it-works). |
 | Only press keys when I'm away | Off | Key-press mode only. No presses while you use the mouse or keyboard. Once you have been idle for the set time, Wakeful presses at once and then every interval. |
-| …after *N* seconds without input | `20` | From 1 to 3600. Windows then never sees more than the larger of this and the interval without input, so keep both below the timeout you want to beat. |
+| …after *N* seconds without input | `20` | From 1 to 3600. How long you must be away before the first press; the interval says how often it repeats. The longest time without input is about the larger of the two, so keep both below the timeout you want to beat. |
 | Start with Windows | Off | Adds `Wakeful` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If you turn Wakeful off under **Startup apps** in Task Manager, the menu and Settings show *off in Task Manager*, and clicking the menu item opens Windows' Startup apps page. Wakeful never changes that switch itself. |
 | Start inactive | Off | Wakeful starts with the empty cup, so you turn it on when you need it. |
 
@@ -162,7 +162,7 @@ anything. The settings are in `%APPDATA%\Wakeful\settings.json`:
 `mode` is either `"KeyPress"` or `"ExecutionState"`. You can edit the file by hand. If it can't
 be read, Wakeful keeps a copy as `settings.json.bad`, starts with the defaults and shows a
 notification. If another program has the file locked, Wakeful uses the defaults for now and
-leaves the file as it is.
+leaves the file as it is. Settings then warns you, because saving would replace your settings.
 
 ## Command line
 
@@ -172,7 +172,7 @@ wakeful.exe [seconds] [--key NAME] [--mode key|stes] [--startoff] [--exit-after 
 
 | Option | Example | Description |
 | --- | --- | --- |
-| `seconds` | `wakeful.exe 30` | The interval between keep-awake pulses, from 1 to 3600 seconds. |
+| `seconds` | `wakeful.exe 30` | The time between key presses, from 1 to 3600 seconds. Not used with `--mode stes`. |
 | `--key NAME` | `--key F16` | The key to press. Use a name (`F13`–`F24`, `Shift`, `ScrollLock`, `A`, `Space`…) or a hex virtual-key code (`0x7F`). It uses key-press mode for this run, unless you also give `--mode stes`, which ignores the key. |
 | `--mode key\|stes` | `--mode stes` | `key` simulates a key press. `stes` tells Windows to stay awake, without any input. |
 | `--startoff` | `--startoff` | Starts inactive (the empty cup). |
@@ -222,8 +222,9 @@ the chosen key. Windows treats this injected input like real typing, so it reset
   other lock keys twice, so their state does not change.
 - ⚠️ Windows' *User Interface Privilege Isolation* blocks input sent to an app running as
   administrator, so the press doesn't count while such an app is in front. The same applies on
-  the UAC prompt and the lock screen. Windows doesn't always tell Wakeful about it, so you may not
-  see a notification: before you leave, click a normal window or the taskbar.
+  the UAC prompt and the lock screen. Before you leave, click a normal window or the taskbar. If a
+  press is blocked, Wakeful tries again every second until one gets through. It shows one
+  notification each time you're away, but none while you have locked the PC.
 - ⚠️ Some games and remote-desktop tools may react to the injected key.
 
 **Only press keys when I'm away** avoids the key reaching your apps at all while you work. Each
@@ -235,9 +236,9 @@ or typing pauses the presses within about a second. No keyboard hook is installe
 ### 2. Tell Windows to stay awake (no input)
 
 When Wakeful becomes active, it calls [`SetThreadExecutionState`][stes] with
-`ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED`. It renews the call every interval
-and clears it with `ES_CONTINUOUS` when it is turned off or exits. This is the official way for
-an app to say "don't sleep right now", and it is what video players use.
+`ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED`. It renews the call every 59 seconds
+as a safety net, and clears it with `ES_CONTINUOUS` when it is turned off or exits. This is the
+official way for an app to say "don't sleep right now", and it is what video players use.
 
 - ✅ No input is simulated, so nothing can reach the active app.
 - ✅ Stops system sleep and the display turning off. The request appears in `powercfg /requests`.

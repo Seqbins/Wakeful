@@ -6,6 +6,8 @@
 2. Try the exe from that CI run on a real Windows machine:
    - Toggle it, open Settings, capture a key and switch the mode.
    - Let a short **Activate for** run out. The *time is up* notification should show.
+   - Set both numbers in Settings to 5, click a window that runs as administrator, such as an
+     admin PowerShell, and wait 10 seconds. One *Key presses are blocked* notification should show.
    - Turn **Start with Windows** on, then turn Wakeful off under **Startup apps** in Task Manager.
      The menu and Settings should show *off in Task Manager*. Turn it back on afterwards.
    - Switch Windows between light and dark while Settings is open. The whole window should change,

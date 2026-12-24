@@ -96,7 +96,7 @@ public sealed class CommandLineParserTests
     }
 
     [Fact]
-    public void Help_is_recognised()
+    public void Help_is_recognized()
     {
         Assert.True(ParseOk("--help").ShowHelp);
         Assert.True(ParseOk("/?").ShowHelp);

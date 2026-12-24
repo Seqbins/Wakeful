@@ -25,9 +25,26 @@ internal sealed class SettingsForm : ThemedForm
 
     private readonly LinkLabel _fileLink = new() { AutoSize = true, MaximumSize = new Size(520, 0), Margin = new Padding(3, 4, 3, 8) };
     private readonly Label _commandLineNote = new() { AutoSize = true, UseMnemonic = false, MaximumSize = new Size(420, 0), Margin = new Padding(3, 3, 3, 10), Visible = false };
+    private readonly Label _fileWarning = new()
+    {
+        Text = "settings.json can't be opened right now, so these are the defaults, not your settings. " +
+               "Close this window and try again in a moment. Save would replace your settings.",
+        AutoSize = true,
+        UseMnemonic = false,
+        MaximumSize = new Size(420, 0),
+        Margin = new Padding(3, 3, 3, 10),
+        Visible = false,
+    };
     private readonly SecondsBox _interval = new(AppSettings.MinIntervalSeconds, AppSettings.MaxIntervalSeconds, SettingsValidator.TryParseInterval);
-    private readonly RadioButton _modeKey = new() { Text = "&Simulate a key press (SendInput)", AutoSize = true };
-    private readonly RadioButton _modeStes = new() { Text = "&Tell Windows to stay awake (SetThreadExecutionState, no input)", AutoSize = true };
+    private readonly Label _intervalUnit = new()
+    {
+        Text = $"seconds ({AppSettings.MinIntervalSeconds}–{AppSettings.MaxIntervalSeconds})",
+        AutoSize = true,
+        Anchor = AnchorStyles.Left,
+        Padding = new Padding(0, 4, 0, 0),
+    };
+    private readonly RadioButton _modeKey = new() { Text = "&Simulate a key press", AutoSize = true };
+    private readonly RadioButton _modeStes = new() { Text = "&Tell Windows to stay awake (no input)", AutoSize = true };
     private readonly ComboBox _key = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180, Anchor = AnchorStyles.Left };
     private readonly Button _capture = new() { Text = "&Capture…", AutoSize = true, Anchor = AnchorStyles.Left };
     private readonly Label _keyHint = Hint();
@@ -84,6 +101,10 @@ internal sealed class SettingsForm : ThemedForm
 
     internal Label CommandLineNoteForTests => _commandLineNote;
 
+    internal Label FileWarningForTests => _fileWarning;
+
+    internal Label IdleHintForTests => _idleHint;
+
     internal CheckBox StartWithWindowsForTests => _startWithWindows;
 
     internal LinkLabel StartupAppsLinkForTests => _startupApps;
@@ -135,8 +156,9 @@ internal sealed class SettingsForm : ThemedForm
         ApplyTheme();
     }
 
-    protected override void ApplyThemeColours()
+    protected override void ApplyThemeColors()
     {
+        _fileWarning.ForeColor = Theme.WarningText;
         _commandLineNote.ForeColor = Theme.AccentText;
         Theme.StyleLink(_startupApps);
         Theme.StyleLink(_fileLink);
@@ -155,6 +177,12 @@ internal sealed class SettingsForm : ThemedForm
         _closeWithoutPrompt = true;
         Close();
     }
+
+    /// <summary>
+    /// Warns that settings.json could not be opened: this window then shows the defaults, and
+    /// saving them would replace the user's own settings.
+    /// </summary>
+    public void ShowFileWarning() => _fileWarning.Visible = true;
 
     /// <summary>
     /// Says that command-line options are in use, since this window shows the saved settings
@@ -284,19 +312,16 @@ internal sealed class SettingsForm : ThemedForm
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
+        // settings.json could not be opened
+        grid.Controls.Add(_fileWarning);
+        grid.SetColumnSpan(_fileWarning, 2);
+
         // Command-line options in use
         grid.Controls.Add(_commandLineNote);
         grid.SetColumnSpan(_commandLineNote, 2);
 
         // Interval
-        var intervalRow = Flow(_interval, new Label
-        {
-            Text = $"seconds ({AppSettings.MinIntervalSeconds}–{AppSettings.MaxIntervalSeconds})",
-            AutoSize = true,
-            Anchor = AnchorStyles.Left,
-            Padding = new Padding(0, 4, 0, 0),
-        });
-        AddRow(grid, "&Interval:", intervalRow);
+        AddRow(grid, "&Interval:", Flow(_interval, _intervalUnit));
 
         // Mode
         var modeBox = new GroupBox { Text = "Mode", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Padding = new Padding(8) };
@@ -477,6 +502,8 @@ internal sealed class SettingsForm : ThemedForm
     private void UpdateEnabledControls()
     {
         var keyMode = _modeKey.Checked;
+        _interval.Enabled = keyMode;
+        _intervalUnit.Enabled = keyMode;
         _key.Enabled = keyMode && !_capturing;
         _capture.Enabled = keyMode && !_capturing;
         _onlyWhenIdle.Enabled = keyMode;
@@ -542,7 +569,7 @@ internal sealed class SettingsForm : ThemedForm
             OnlyWhenIdle = true,
             IdleSeconds = (int)_idle.Value,
         });
-        _idleHint.Text = $"No presses while you use the PC. Windows never sees more than about {maxGap} s without input.";
+        _idleHint.Text = $"First press after {(int)_idle.Value} s away, then every {interval} s. Longest time without input: about {maxGap} s.";
     }
 
     private void OnSave()
@@ -649,7 +676,7 @@ internal sealed class SettingsForm : ThemedForm
 
         public bool TryGetSeconds(out int seconds, out string? error)
         {
-            if (_problem is not null)
+            if (_problem is not null && Enabled) // a grayed-out number isn't used, so it can't be wrong
             {
                 seconds = 0;
                 error = _problem;
