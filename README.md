@@ -19,8 +19,8 @@
 
 ## What it is
 
-Wakeful is a small, open-source tray utility for Windows 10 and 11. While it is **active**, it
-tells Windows that someone is at the keyboard. The screen does not turn off, the PC does not
+Wakeful is a small, open-source tray utility for 64-bit Windows 10 and 11. While it is **active**,
+it tells Windows that someone is at the keyboard. The screen does not turn off, the PC does not
 sleep, the screen saver and lock screen do not start, and chat apps do not mark you as *Away*.
 It is useful during long downloads, presentations and builds, or while you read without
 touching the keyboard.
