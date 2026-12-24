@@ -85,7 +85,8 @@ in Windows first, so that you can untick it.
 
 - **Work or school:** check that the rules allow a tool like this.
 - **Games:** some don't allow simulated key presses or avoiding AFK kicks, and could ban you. If
-  you're not sure, exit Wakeful while you play.
+  you're not sure, exit Wakeful while you play. This also goes for playing with a controller:
+  Windows doesn't notice every type.
 - **Your PC stays unlocked.** Press <kbd>Win</kbd>+<kbd>L</kbd> when others can get to it.
 - **Laptops on battery:** they don't go to sleep while Wakeful is on, so the battery can run empty.
 
@@ -137,7 +138,7 @@ the last time you entered until Wakeful exits.
 | Interval (seconds) | `59` | From 1 to 3600. Key-press mode only. Windows' shortest idle timeout is 1 minute, so a value under 60 is enough. |
 | Key to press | `F15` | F13–F24, Shift, Scroll Lock, or **Press a key to capture…** / **Capture…** to choose any other key. Wakeful warns you if the key might type into the app you are using, and refuses the Windows and Sleep keys, media and volume keys, and mouse buttons. |
 | Mode | Simulate a key press | Or **Tell Windows to stay awake**, which sends no input. See [How it works](#how-it-works). |
-| Only press keys when I'm away | Off | Key-press mode only. No presses while you use the mouse or keyboard. Once you have been idle for the set time, Wakeful presses at once and then every interval. |
+| Only press keys when I'm away | Off | Key-press mode only. No presses while you use the mouse or keyboard. Once you have been idle for the set time, Wakeful presses at once and then every interval. Xbox-type controllers count as input. Others, such as a DualSense or VR controllers, usually don't, so Wakeful may press keys while you play with them. |
 | …after *N* seconds without input | `20` | From 1 to 3600. How long you must be away before the first press; the interval says how often it repeats. The longest time without input is about the larger of the two, so keep both below the timeout you want to beat. |
 | Start with Windows | Off | Adds `Wakeful` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If you turn Wakeful off under **Startup apps** in Task Manager, the menu and Settings show *off in Task Manager*, and clicking the menu item opens Windows' Startup apps page. Wakeful never changes that switch itself. |
 | Start inactive | Off | Wakeful starts with the empty cup, so you turn it on when you need it. |
