@@ -1,5 +1,10 @@
 namespace Wakeful.Tests;
 
+/// <summary>
+/// In the theme group, so it never runs next to other tests: it switches the color mode of the
+/// whole test program, and a window test running at that moment would notice.
+/// </summary>
+[Collection("Windows theme")]
 public sealed class AboutFormTests
 {
     [Fact]

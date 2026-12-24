@@ -16,7 +16,10 @@ public sealed class CiFactAttribute : FactAttribute
     }
 }
 
-/// <summary>Runs after all other tests, because the theme affects every open window.</summary>
+/// <summary>
+/// For tests that change the theme or color mode. They run one by one after all other tests, because
+/// that affects every open window.
+/// </summary>
 [CollectionDefinition("Windows theme", DisableParallelization = true)]
 public sealed class WindowsThemeGroup;
 
