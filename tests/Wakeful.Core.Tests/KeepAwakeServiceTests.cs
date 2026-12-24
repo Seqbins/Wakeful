@@ -541,6 +541,83 @@ public sealed class KeepAwakeServiceTests
         Assert.True(service.IsWaitingForIdle);
     }
 
+    [Theory]
+    [InlineData(10, 0)] // back within 30 s: the first notice was just seen
+    [InlineData(60, 1)]
+    public void The_user_hears_about_a_block_again_when_back(int secondsBlocked, int expected)
+    {
+        var native = new FakeNative { Blocked = true };
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 30, idleSeconds: 20));
+        var back = 0;
+        service.UserBackAfterBlock += (_, _) => back++;
+        service.Start();
+
+        RunSeconds(service, native, 21 + secondsBlocked);
+        Assert.Equal(0, back); // still away
+
+        RunSeconds(service, native, 5, _ => native.UserInput());
+        Assert.Equal(expected, back); // and only once
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_user_is_told_even_when_the_block_ended_by_itself(bool onlyWhenIdle)
+    {
+        var native = new FakeNative { Blocked = true };
+        using var service = new KeepAwakeService(native, onlyWhenIdle ? IdleOptions(30, 20) : Options(KeepAwakeMode.KeyPress));
+        var back = 0;
+        service.UserBackAfterBlock += (_, _) => back++;
+        service.Start();
+        RunSeconds(service, native, 200);
+
+        native.Blocked = false; // an installer finished and closed its window
+        RunSeconds(service, native, 60);
+        Assert.False(service.IsBlocked);
+        Assert.Equal(0, back);
+
+        RunSeconds(service, native, 2, _ => native.UserInput());
+        Assert.Equal(1, back);
+    }
+
+    /// <summary>
+    /// Regression: the press that ended a block, recorded late, was taken to be the user coming
+    /// back, so the notice showed to an empty room and not again later.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_late_press_that_ends_a_block_is_not_the_user(bool onlyWhenIdle)
+    {
+        var native = new FakeNative { Blocked = true };
+        using var service = new KeepAwakeService(native, onlyWhenIdle ? IdleOptions(30, 20) : Options(KeepAwakeMode.KeyPress));
+        var back = 0;
+        service.UserBackAfterBlock += (_, _) => back++;
+        service.Start();
+        RunSeconds(service, native, 200);
+
+        native.StampLate = true;
+        native.Blocked = false;
+        RunSeconds(service, native, 5);
+        Assert.False(service.IsBlocked);
+        Assert.Equal(0, back);
+
+        RunSeconds(service, native, 3, _ => native.UserInput());
+        Assert.Equal(1, back);
+    }
+
+    [Fact]
+    public void Coming_back_without_a_block_says_nothing()
+    {
+        var native = new FakeNative();
+        using var service = new KeepAwakeService(native, IdleOptions(intervalSeconds: 30, idleSeconds: 20));
+        service.UserBackAfterBlock += (_, _) => Assert.Fail("nothing was blocked");
+        service.Start();
+
+        RunSeconds(service, native, 100);
+        RunSeconds(service, native, 5, _ => native.UserInput());
+    }
+
     [Fact]
     public void A_press_that_Windows_records_late_is_not_blocked()
     {

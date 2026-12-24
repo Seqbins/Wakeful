@@ -79,6 +79,7 @@ public sealed class KeepAwakeService : IDisposable
 
     private bool _checkingPress;      // pressing on every interval: waiting to see whether a press counted
     private bool _blockReported;
+    private uint? _reportedAt;        // GetTickCount of the last report, until the user is back
 
     public KeepAwakeService(IKeepAwakeNative native, KeepAwakeOptions options, SynchronizationContext? context = null)
     {
@@ -102,6 +103,12 @@ public sealed class KeepAwakeService : IDisposable
     /// press has got through or the user has been back.
     /// </summary>
     public event EventHandler? KeyPressBlocked;
+
+    /// <summary>
+    /// Raised when the user comes back after <see cref="KeyPressBlocked"/>, for a user who wasn't
+    /// there to see it. Not raised within <see cref="JustReported"/> of it.
+    /// </summary>
+    public event EventHandler? UserBackAfterBlock;
 
     public KeepAwakeOptions Options { get; private set; }
 
@@ -135,6 +142,9 @@ public sealed class KeepAwakeService : IDisposable
     /// long without input they are, and a blocked press is worth a notification.
     /// </summary>
     internal static readonly TimeSpan AwayWithoutIdleThreshold = TimeSpan.FromMinutes(2);
+
+    /// <summary>A user who is back this soon has just seen the report.</summary>
+    internal static readonly TimeSpan JustReported = TimeSpan.FromSeconds(30);
 
     private static readonly TimeSpan BlockedRetryPeriod = TimeSpan.FromSeconds(1);
 
@@ -225,6 +235,7 @@ public sealed class KeepAwakeService : IDisposable
         Exception? failure = null;
         var waitingChanged = false;
         var reportBlocked = false;
+        var reportBack = false;
         lock (_gate)
         {
             // Ignore ticks queued by a timer that has since been stopped or replaced.
@@ -237,11 +248,11 @@ public sealed class KeepAwakeService : IDisposable
             {
                 if (Options.OnlyWhenIdle)
                 {
-                    waitingChanged = PulseWhenIdle(out reportBlocked);
+                    waitingChanged = PulseWhenIdle(out reportBlocked, out reportBack);
                 }
                 else if (Options.Mode == KeepAwakeMode.KeyPress)
                 {
-                    reportBlocked = PulseEveryInterval();
+                    reportBlocked = PulseEveryInterval(out reportBack);
                 }
                 else
                 {
@@ -263,6 +274,11 @@ public sealed class KeepAwakeService : IDisposable
             StateChanged?.Invoke(this, EventArgs.Empty);
         }
 
+        if (reportBack)
+        {
+            UserBackAfterBlock?.Invoke(this, EventArgs.Empty);
+        }
+
         if (reportBlocked)
         {
             KeyPressBlocked?.Invoke(this, EventArgs.Empty);
@@ -279,8 +295,10 @@ public sealed class KeepAwakeService : IDisposable
     /// threshold and the interval has passed since Wakeful's last press. Returns true when
     /// <see cref="IsWaitingForIdle"/> changed.
     /// </summary>
-    private bool PulseWhenIdle(out bool reportBlocked)
+    private bool PulseWhenIdle(out bool reportBlocked, out bool reportBack)
     {
+        reportBack = false;
+
         // Read in this order, so the last input is never newer than "now". The other way round,
         // input arriving between the two reads would make the idle time wrap to about 49 days
         // and Wakeful would press while the user is typing.
@@ -296,18 +314,22 @@ public sealed class KeepAwakeService : IDisposable
             // to be the user: guessing wrong then only means waiting for a fresh idle period.
             var isOwnPress = _ownPressStamp is uint stamp
                 ? lastInput == stamp
-                : !IsBlocked && _lastOwnPress is uint own && unchecked(lastInput - own) <= OwnInputFallbackWindowMs;
+                : !IsBlocked && _lastOwnPress is uint own && IsRightAfter(own, lastInput);
             if (isOwnPress)
             {
                 _ownPressStamp = lastInput;
             }
             else
             {
-                // The user did something: wait for a fresh idle period before pressing again.
+                // The user did something: wait for a fresh idle period before pressing again. Right
+                // after a try it may also be that press, recorded late, so say nothing about a block
+                // yet; a user who is back does more than one thing.
+                var maybeOwn = _lastOwnPress is uint attempt && IsRightAfter(attempt, lastInput);
                 _lastUserInput = lastInput;
                 _lastOwnPress = null;
                 _ownPressStamp = null;
                 EndBlock();
+                reportBack = !maybeOwn && TakeReportForUser(now);
             }
 
             _lastObservedInput = lastInput;
@@ -345,7 +367,7 @@ public sealed class KeepAwakeService : IDisposable
             }
         }
 
-        reportBlocked = ShouldReportBlock();
+        reportBlocked = ShouldReportBlock(now);
         return changed;
     }
 
@@ -354,13 +376,26 @@ public sealed class KeepAwakeService : IDisposable
     /// later, and while presses are blocked tries again every second. Returns true when the block
     /// should be reported.
     /// </summary>
-    private bool PulseEveryInterval()
+    private bool PulseEveryInterval(out bool reportBack)
     {
+        reportBack = false;
+        if (!_checkingPress && _reportedAt is not null && _native.GetLastInputTick() != _ownPressStamp)
+        {
+            // The block ended by itself, and since then there was input that wasn't Wakeful's.
+            reportBack = TakeReportForUser(_native.GetTickCount());
+        }
+
         if (_checkingPress && _lastOwnPress is uint press)
         {
-            CheckPress(press, _native.GetLastInputTick());
+            var wasBlocked = IsBlocked;
+            var input = _native.GetLastInputTick();
+            CheckPress(press, input);
             if (!IsBlocked)
             {
+                // Right after the try it may be that press, recorded late: then only later input
+                // is surely the user.
+                _ownPressStamp = input;
+                reportBack = wasBlocked && !IsRightAfter(press, input) && TakeReportForUser(_native.GetTickCount());
                 // It counted after all, or the user is back: carry on with the usual interval.
                 _checkingPress = false;
                 var sincePress = TimeSpan.FromMilliseconds(unchecked(_native.GetTickCount() - press));
@@ -378,6 +413,7 @@ public sealed class KeepAwakeService : IDisposable
         if (HasCounted(now, lastInput))
         {
             EndBlock();
+            _ownPressStamp = lastInput;
             if (_checkingPress)
             {
                 _checkingPress = false;
@@ -395,7 +431,7 @@ public sealed class KeepAwakeService : IDisposable
         }
 
         var withoutInput = TimeSpan.FromMilliseconds(unchecked(now - lastInput));
-        return withoutInput >= AwayWithoutIdleThreshold && ShouldReportBlock();
+        return withoutInput >= AwayWithoutIdleThreshold && ShouldReportBlock(now);
     }
 
     /// <summary>
@@ -415,6 +451,9 @@ public sealed class KeepAwakeService : IDisposable
 
         RecordPulse();
     }
+
+    /// <summary>True when input came so soon after a press that it can be that press.</summary>
+    private static bool IsRightAfter(uint press, uint lastInput) => unchecked(lastInput - press) <= OwnInputFallbackWindowMs;
 
     /// <summary>True when Windows has seen input since <paramref name="press"/>: that press, or the user.</summary>
     private static bool HasCounted(uint press, uint lastInput) => unchecked((int)(lastInput - press)) >= -TickSlackMs;
@@ -437,7 +476,7 @@ public sealed class KeepAwakeService : IDisposable
         _blockReported = false;
     }
 
-    private bool ShouldReportBlock()
+    private bool ShouldReportBlock(uint now)
     {
         if (!IsBlocked || _blockReported)
         {
@@ -445,7 +484,17 @@ public sealed class KeepAwakeService : IDisposable
         }
 
         _blockReported = true;
+        _reportedAt = now;
         return true;
+    }
+
+    /// <summary>The user is back: true when they should hear about a block they probably missed.</summary>
+    private bool TakeReportForUser(uint now)
+    {
+        var missed = _reportedAt is uint reported
+            && TimeSpan.FromMilliseconds(unchecked(now - reported)) >= JustReported;
+        _reportedAt = null;
+        return missed;
     }
 
     private void RecordPulse()
@@ -477,6 +526,7 @@ public sealed class KeepAwakeService : IDisposable
         _lastOwnPress = null;
         _ownPressStamp = null;
         _checkingPress = false;
+        _reportedAt = null;
         EndBlock();
 
         var period = Options.Interval;

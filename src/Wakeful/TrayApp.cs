@@ -39,6 +39,8 @@ internal sealed class TrayApp : ApplicationContext
     private TimeSpan _lastCustomDuration = TimeSpan.FromMinutes(90);
     private bool _exiting;
     private bool _sessionLocked;
+    private bool _blockShown;
+    private bool _blockNoticeDue; // the user is back, but still on the lock screen
 
     /// <param name="countdown">The "Activate for" countdown; tests pass one with a fake clock.</param>
     /// <param name="startup">The Start with Windows entry; tests pass a fake so the real one is never changed.</param>
@@ -83,6 +85,7 @@ internal sealed class TrayApp : ApplicationContext
         _service.StateChanged += (_, _) => OnServiceStateChanged();
         _service.PulseFailed += OnPulseFailed;
         _service.KeyPressBlocked += (_, _) => OnKeyPressBlocked();
+        _service.UserBackAfterBlock += (_, _) => OnUserBackAfterBlock();
 
         _notifyIcon = new NotifyIcon
         {
@@ -121,9 +124,9 @@ internal sealed class TrayApp : ApplicationContext
 
         UpdateUi();
 
-        if (store.LastLoadError is { } loadError)
+        if (store.LastLoadError is not null)
         {
-            ShowBalloon(store.CouldNotOpenFile ? "Settings could not be opened" : "Settings were reset", loadError, ToolTipIcon.Warning);
+            ShowSettingsFileNotice();
         }
         else if (firstRun)
         {
@@ -136,6 +139,8 @@ internal sealed class TrayApp : ApplicationContext
     internal bool IsActiveForTests => _service.IsActive;
 
     internal void KeyPressBlockedForTests() => OnKeyPressBlocked();
+
+    internal void UserBackAfterBlockForTests() => OnUserBackAfterBlock();
 
     internal void SessionSwitchForTests(SessionSwitchReason reason) => OnSessionSwitch(this, new SessionSwitchEventArgs(reason));
 
@@ -303,7 +308,7 @@ internal sealed class TrayApp : ApplicationContext
         var enable = !_saved.StartWithWindows;
         if (!ReloadUnopenedSettings())
         {
-            ShowBalloon("Start with Windows", _store.LastLoadError!, ToolTipIcon.Warning);
+            ShowBalloon("Start with Windows", "Not changed, because settings.json can't be opened right now. Another program may be using it. Try again in a moment.", ToolTipIcon.Warning);
             return;
         }
 
@@ -591,24 +596,73 @@ internal sealed class TrayApp : ApplicationContext
 
     /// <summary>
     /// Windows drops the key presses while an app running as administrator is in front. Said once
-    /// each time the user is away. On the lock screen presses are blocked too, but nothing is wrong
-    /// there: the user locked the PC.
+    /// when it happens, for someone who is still near the PC. On the lock screen presses are blocked
+    /// too, but nothing is wrong there: the user locked the PC.
     /// </summary>
     private void OnKeyPressBlocked()
     {
         if (!_sessionLocked)
         {
+            _blockShown = true;
             ShowBalloon(
                 "Key presses are blocked",
-                "An app running as administrator is in front, so Windows blocks Wakeful's key presses. Before you leave, click another window or the taskbar.",
+                "An app running as administrator is in front. Click another window or the taskbar before you leave.",
                 ToolTipIcon.Warning);
         }
     }
 
-    private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e) =>
+    /// <summary>
+    /// Tray notifications disappear after a few seconds and aren't kept, so a user who was away
+    /// hears about the block again when they are back.
+    /// </summary>
+    private void OnUserBackAfterBlock()
+    {
+        if (!_blockShown)
+        {
+            return;
+        }
+
+        _blockShown = false;
+        if (_sessionLocked)
+        {
+            _blockNoticeDue = true;
+            return;
+        }
+
+        ShowBalloon(
+            "Key presses were blocked while you were away",
+            "An app running as administrator was in front, so your PC or chat apps may have treated you as away.",
+            ToolTipIcon.Warning);
+    }
+
+    private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
+    {
         _sessionLocked = e.Reason is SessionSwitchReason.SessionLock
             or SessionSwitchReason.ConsoleDisconnect
             or SessionSwitchReason.RemoteDisconnect;
+        if (!_sessionLocked && _blockNoticeDue)
+        {
+            _blockNoticeDue = false;
+            _blockShown = true;
+            OnUserBackAfterBlock();
+        }
+    }
+
+    /// <summary>Says why the defaults are in use. Short, because Windows cuts long notifications off.</summary>
+    private void ShowSettingsFileNotice()
+    {
+        if (_store.CouldNotOpenFile)
+        {
+            ShowBalloon(
+                "Settings could not be opened",
+                "Another program may be using settings.json. Wakeful uses the defaults for now and left your file as it is.",
+                ToolTipIcon.Warning);
+            return;
+        }
+
+        var kept = File.Exists(_store.FilePath + ".bad") ? " A copy was kept as settings.json.bad." : string.Empty;
+        ShowBalloon("Settings were reset", "settings.json could not be read, so Wakeful uses the defaults." + kept, ToolTipIcon.Warning);
+    }
 
     private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
     {

@@ -223,8 +223,9 @@ the chosen key. Windows treats this injected input like real typing, so it reset
 - ⚠️ Windows' *User Interface Privilege Isolation* blocks input sent to an app running as
   administrator, so the press doesn't count while such an app is in front. The same applies on
   the UAC prompt and the lock screen. Before you leave, click a normal window or the taskbar. If a
-  press is blocked, Wakeful tries again every second until one gets through. It shows one
-  notification each time you're away, but none while you have locked the PC.
+  press is blocked, Wakeful tries again every second until one gets through. It shows a
+  notification when that happens and another one when you're back, but none while you have locked
+  the PC.
 - ⚠️ Some games and remote-desktop tools may react to the injected key.
 
 **Only press keys when I'm away** avoids the key reaching your apps at all while you work. Each

@@ -21,6 +21,33 @@ public sealed class BlockedAndLockedTests
         app.KeyPressBlockedForTests();
         Assert.Equal("Key presses are blocked", app.LastBalloonForTests?.Title);
         Assert.Contains("administrator", app.LastBalloonForTests?.Text, StringComparison.Ordinal);
+
+        app.UserBackAfterBlockForTests();
+        Assert.Equal("Key presses were blocked while you were away", app.LastBalloonForTests?.Title);
+        app.ExitThread();
+    }));
+
+    [Fact]
+    public void Coming_back_through_the_lock_screen_is_told_after_unlocking() => WithFolder(path => StaThread.Run(() =>
+    {
+        var store = new SettingsStore(path);
+        store.Save(new AppSettings { StartInactive = true });
+        using var app = new TrayApp(store, store.Load(), new CommandLineOptions(), instance: null, startup: new FakeStartupEntry());
+
+        // Only the lock screen blocked: nothing to tell.
+        app.SessionSwitchForTests(SessionSwitchReason.SessionLock);
+        app.KeyPressBlockedForTests();
+        app.UserBackAfterBlockForTests();
+        app.SessionSwitchForTests(SessionSwitchReason.SessionUnlock);
+        Assert.Null(app.LastBalloonForTests);
+
+        // An admin window blocked, then the PC locked itself.
+        app.KeyPressBlockedForTests();
+        app.SessionSwitchForTests(SessionSwitchReason.SessionLock);
+        app.UserBackAfterBlockForTests();
+        Assert.Equal("Key presses are blocked", app.LastBalloonForTests?.Title);
+        app.SessionSwitchForTests(SessionSwitchReason.SessionUnlock);
+        Assert.Equal("Key presses were blocked while you were away", app.LastBalloonForTests?.Title);
         app.ExitThread();
     }));
 
@@ -34,6 +61,8 @@ public sealed class BlockedAndLockedTests
             var defaults = store.Load();
             defaults.StartInactive = true; // never simulates key presses in tests
             using var app = new TrayApp(store, defaults, new CommandLineOptions(), instance: null, startup: new FakeStartupEntry());
+            Assert.Equal("Settings could not be opened", app.LastBalloonForTests?.Title);
+            Assert.True(app.LastBalloonForTests?.Text.Length < 130, "Windows cuts long notifications off");
             app.ShowSettingsForTests();
             Assert.True(app.SettingsFormForTests!.FileWarningForTests.Visible);
             Assert.Equal(59, app.SettingsFormForTests.IntervalBoxForTests.Value);
