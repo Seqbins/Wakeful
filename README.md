@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/images/wakeful-logo.png" width="96" alt="Wakeful logo: a cup of coffee">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/wakeful-logo-dark.png">
+    <img src="docs/images/wakeful-logo.png" width="96" alt="Wakeful logo: a cup of coffee">
+  </picture>
 </p>
 
 <h1 align="center">Wakeful</h1>

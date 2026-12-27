@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates Wakeful's icons (src/Wakeful/Assets/*.ico) and a preview PNG for the docs.
+"""Generates Wakeful's icons (src/Wakeful/Assets/*.ico) and the README's logos and a preview PNG.
 
 Original artwork drawn from simple shapes: a cup that is full (with steam) when Wakeful is
 active and empty when it is inactive. Each state comes in two variants:
@@ -117,7 +117,11 @@ def main():
             tile.alpha_composite(by_size[n], ((cell - n) // 2, (cell - n) // 2))
             sheet.paste(tile, (x, y))
     sheet.save(DOCS / "icons-preview.png")
+
+    # README logos: the application icon, and the light-stroked cup for GitHub's dark mode.
     app_frames[-1].resize((128, 128), Image.LANCZOS).save(DOCS / "wakeful-logo.png")
+    dark_logo = draw_cup(ICO_SIZES[-1], *PALETTES["dark"], full=True)
+    dark_logo.resize((128, 128), Image.LANCZOS).save(DOCS / "wakeful-logo-dark.png")
     print("Icons written to", ASSETS)
 
 
