@@ -14,6 +14,7 @@ public sealed class FirstRunTests
         {
             Assert.Equal(TipTitle, app.LastBalloonForTests?.Title);
             Assert.Contains("^ menu", app.LastBalloonForTests?.Text, StringComparison.Ordinal);
+            Assert.Contains("waits while you use the PC", app.LastBalloonForTests?.Text, StringComparison.Ordinal);
         });
 
         Assert.True(File.Exists(store.FilePath));

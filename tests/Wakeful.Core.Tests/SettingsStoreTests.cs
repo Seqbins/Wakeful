@@ -41,8 +41,6 @@ public sealed class SettingsStoreTests : IDisposable
             IntervalSeconds = 120,
             Key = "ScrollLock",
             Mode = KeepAwakeMode.ExecutionState,
-            OnlyWhenIdle = true,
-            IdleSeconds = 45,
             StartWithWindows = true,
             StartInactive = true,
         };
@@ -104,12 +102,11 @@ public sealed class SettingsStoreTests : IDisposable
     public void Load_replaces_out_of_range_values_with_defaults()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, """{ "intervalSeconds": 99999, "key": "NotAKey", "idleSeconds": 0, "startInactive": true }""");
+        File.WriteAllText(FilePath, """{ "intervalSeconds": 99999, "key": "NotAKey", "startInactive": true }""");
 
         var settings = new SettingsStore(FilePath).Load();
 
         Assert.Equal(AppSettings.DefaultIntervalSeconds, settings.IntervalSeconds);
-        Assert.Equal(AppSettings.DefaultIdleSeconds, settings.IdleSeconds);
         Assert.Equal(AppSettings.DefaultKey, settings.Key);
         Assert.True(settings.StartInactive);
     }
@@ -131,12 +128,10 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(10, settings.IntervalSeconds);
         Assert.Equal(KeepAwakeMode.ExecutionState, settings.Mode);
         Assert.Equal("F15", settings.Key);
-        Assert.False(settings.OnlyWhenIdle);
-        Assert.Equal(AppSettings.DefaultIdleSeconds, settings.IdleSeconds);
     }
 
     [Fact]
-    public void A_settings_file_from_version_0_1_loads_with_the_new_options_off()
+    public void A_settings_file_from_version_0_1_loads()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         File.WriteAllText(FilePath, """
@@ -153,8 +148,34 @@ public sealed class SettingsStoreTests : IDisposable
 
         Assert.Equal(30, settings.IntervalSeconds);
         Assert.Equal("Shift", settings.Key);
-        Assert.False(settings.OnlyWhenIdle);
-        Assert.Equal(20, settings.IdleSeconds);
+    }
+
+    /// <summary>Until 0.4.3 there was a second number, for "only when I'm away".</summary>
+    [Fact]
+    public void A_settings_file_from_version_0_4_keeps_the_interval_and_drops_the_away_settings()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, """
+            {
+              "intervalSeconds": 1740,
+              "key": "F16",
+              "mode": "KeyPress",
+              "onlyWhenIdle": true,
+              "idleSeconds": 240,
+              "startWithWindows": true,
+              "startInactive": false
+            }
+            """);
+        var store = new SettingsStore(FilePath);
+
+        var settings = store.Load();
+
+        Assert.Null(store.LastLoadError);
+        Assert.Equal(new AppSettings { IntervalSeconds = 1740, Key = "F16", StartWithWindows = true }, settings);
+        Assert.Contains("idleSeconds", File.ReadAllText(FilePath), StringComparison.Ordinal); // loading changes nothing
+
+        store.Save(settings);
+        Assert.DoesNotContain("dle", File.ReadAllText(FilePath), StringComparison.Ordinal);
     }
 
     [Fact]

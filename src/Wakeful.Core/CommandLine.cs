@@ -67,7 +67,7 @@ public static class CommandLineParser
     /// <summary>Every option with a short explanation, in the order the help window lists them.</summary>
     public static IReadOnlyList<CommandLineHelpEntry> HelpEntries { get; } =
     [
-        new("seconds", $"Time between key presses, from {AppSettings.MinIntervalSeconds} to {AppSettings.MaxIntervalSeconds}.\nNot used with --mode stes."),
+        new("seconds", $"Seconds without input before each key press, from {AppSettings.MinIntervalSeconds} to {AppSettings.MaxIntervalSeconds}.\nNot used with --mode stes."),
         new("--key NAME", "Key to press, such as F15, Shift, ScrollLock or 0x7E.\nNot used with --mode stes."),
         new("--mode key", "Simulate a key press. This is the default."),
         new("--mode stes", "Tell Windows to stay awake, without any input."),

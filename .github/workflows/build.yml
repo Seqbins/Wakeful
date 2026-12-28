@@ -73,7 +73,7 @@ jobs:
         shell: pwsh
         run: ./.github/scripts/runtime-check.ps1 -Required:($env:GITHUB_REF -like 'refs/tags/v*')
 
-      # Runs the real exe: tray start-up, the keep-awake timer with "only when idle", argument
+      # Runs the real exe: tray start-up, the key-press timer, argument
       # forwarding to the running instance, a mode switch, and a clean exit through --exit-after.
       # Once in light and once in dark mode, with the help window open: in dark mode that once
       # made the next start crash.
@@ -83,10 +83,10 @@ jobs:
         run: |
           $exe = (Resolve-Path artifacts/publish/Wakeful.exe).Path
 
-          # Turn on "only when idle" so the GetLastInputInfo path runs too.
+          # A settings file from 0.4.3, with the two entries that 0.5.0 dropped.
           $settingsDir = Join-Path $env:APPDATA 'Wakeful'
           New-Item -ItemType Directory -Force $settingsDir | Out-Null
-          '{ "onlyWhenIdle": true, "idleSeconds": 1 }' | Set-Content (Join-Path $settingsDir 'settings.json')
+          '{ "intervalSeconds": 30, "onlyWhenIdle": true, "idleSeconds": 1 }' | Set-Content (Join-Path $settingsDir 'settings.json')
           foreach ($light in 1, 0) {
             Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize AppsUseLightTheme $light
             $help = Start-Process $exe -ArgumentList '--help' -PassThru

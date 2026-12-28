@@ -6,7 +6,7 @@ namespace Wakeful.Core;
 [JsonConverter(typeof(JsonStringEnumConverter<KeepAwakeMode>))]
 public enum KeepAwakeMode
 {
-    /// <summary>Inject a harmless key press with <c>SendInput</c> every interval.</summary>
+    /// <summary>Inject a harmless key press with <c>SendInput</c> after every interval without input.</summary>
     KeyPress,
 
     /// <summary>Ask Windows to stay awake with <c>SetThreadExecutionState</c>; no input is simulated.</summary>
@@ -20,26 +20,17 @@ public sealed class AppSettings
     public const int MinIntervalSeconds = 1;
     public const int MaxIntervalSeconds = 3600;
     public const string DefaultKey = "F15";
-    public const int DefaultIdleSeconds = 20;
-    public const int MinIdleSeconds = 1;
-    public const int MaxIdleSeconds = 3600;
 
-    /// <summary>Seconds between keep-awake pulses (1–3600).</summary>
+    /// <summary>
+    /// Key-press mode only: the seconds without input before each key press (1–3600). The user's own
+    /// input counts, so nothing is pressed while they are at the PC.
+    /// </summary>
     public int IntervalSeconds { get; set; } = DefaultIntervalSeconds;
 
     /// <summary>Key name understood by <see cref="KeyCatalog"/>, e.g. <c>F15</c>, <c>Shift</c>, <c>0x7E</c>.</summary>
     public string Key { get; set; } = DefaultKey;
 
     public KeepAwakeMode Mode { get; set; } = KeepAwakeMode.KeyPress;
-
-    /// <summary>
-    /// Key-press mode only: skip presses while the user is at the PC, and start pressing once
-    /// there has been no real input for <see cref="IdleSeconds"/>.
-    /// </summary>
-    public bool OnlyWhenIdle { get; set; }
-
-    /// <summary>Seconds without real input before key presses start (1–3600). Used with <see cref="OnlyWhenIdle"/>.</summary>
-    public int IdleSeconds { get; set; } = DefaultIdleSeconds;
 
     public bool StartWithWindows { get; set; }
 
@@ -52,11 +43,9 @@ public sealed class AppSettings
         && IntervalSeconds == other.IntervalSeconds
         && string.Equals(Key, other.Key, StringComparison.Ordinal)
         && Mode == other.Mode
-        && OnlyWhenIdle == other.OnlyWhenIdle
-        && IdleSeconds == other.IdleSeconds
         && StartWithWindows == other.StartWithWindows
         && StartInactive == other.StartInactive;
 
     public override int GetHashCode() =>
-        HashCode.Combine(IntervalSeconds, Key, Mode, OnlyWhenIdle, IdleSeconds, StartWithWindows, StartInactive);
+        HashCode.Combine(IntervalSeconds, Key, Mode, StartWithWindows, StartInactive);
 }

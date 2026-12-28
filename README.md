@@ -36,8 +36,8 @@ Caffeine.
 ## Features
 
 - **Lives in the tray.** No main window: double-click the cup to turn Wakeful on or off. It starts on.
-- **Presses a harmless key.** **F15** every **59 s** by default. You choose the key and the interval, and keys with side effects are refused.
-- **Only when you're away (optional).** Waits while you use the mouse or keyboard, so nothing reaches your game or app.
+- **Presses a harmless key.** **F15** after every **59 s** without input by default. You choose the key and the interval, and keys with side effects are refused.
+- **Only when you're away.** It waits while you use the mouse or keyboard, so nothing reaches your game or app.
 - **Activate for a set time.** From 1 minute to 24 hours. Then it turns itself off and tells you.
 - **Tell Windows to stay awake.** The other mode: it keeps the PC on without pressing anything.
 - **Light and dark.** The cup and Wakeful's windows follow your Windows theme (dark windows need Windows 11).
@@ -125,8 +125,7 @@ or **4 hours**. **Custom…** asks for hours and minutes, from 1 minute to 24 ho
 the last time you entered until Wakeful exits.
 
 - The **Active** item and the tooltip show the time left, such as *Active (42 min left)*.
-- The countdown runs in real time, including while *paused while you use the PC* with the
-  "only when I'm away" setting. That setting still decides whether keys are pressed.
+- The countdown runs in real time, including while Wakeful is *paused while you use the PC*.
 - When the time is up, Wakeful switches to **Inactive**, shows a notification such as *Your
   1 hour is up*, and stays in the tray. Double-click the cup to turn it on again.
   (`--exit-after` is different: it quits Wakeful.)
@@ -139,11 +138,9 @@ the last time you entered until Wakeful exits.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| Interval (seconds) | `59` | From 1 to 3600. Key-press mode only. Windows' shortest idle timeout is 1 minute, so a value under 60 is enough. |
-| Key to press | `F15` | F13–F24, Shift, Scroll Lock, or **Press a key to capture…** / **Capture…** to choose any other key. Wakeful warns you if the key might type into the app you are using, and refuses the Windows and Sleep keys, media and volume keys, and mouse buttons. |
 | Mode | Simulate a key press | Or **Tell Windows to stay awake**, which sends no input. See [How it works](#how-it-works). |
-| Only press keys when I'm away | Off | Key-press mode only. No presses while you use the mouse or keyboard. Once you have been idle for the set time, Wakeful presses at once and then every interval. Not every controller counts as input, see [Before you use it](#before-you-use-it). |
-| …after *N* seconds without input | `20` | From 1 to 3600. How long you must be away before the first press; the interval says how often it repeats. The longest time without input is about the larger of the two, so keep both below the timeout you want to beat. |
+| Key to press | `F15` | F13–F24, Shift, Scroll Lock, or **Press a key to capture…** / **Capture…** to choose any other key. Wakeful warns you if the key might type into the app you are using, and refuses the Windows and Sleep keys, media and volume keys, and mouse buttons. |
+| Interval (seconds) | `59` | From 1 to 3600. Key-press mode only. Wakeful waits while you use the mouse or keyboard. It presses the key once there has been no input for this long, and then again each time it has passed. Windows' shortest idle timeout is 1 minute, so a value under 60 is enough. Not every controller counts as input, see [Before you use it](#before-you-use-it). |
 | Start with Windows | Off | Adds `Wakeful` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If you turn Wakeful off under **Startup apps** in Task Manager, the menu and Settings show *off in Task Manager*, and clicking the menu item opens Windows' Startup apps page. Wakeful never changes that switch itself. |
 | Start inactive | Off | Wakeful starts with the empty cup, so you turn it on when you need it. |
 
@@ -157,8 +154,6 @@ anything. The settings are in `%APPDATA%\Wakeful\settings.json`:
   "intervalSeconds": 59,
   "key": "F15",
   "mode": "KeyPress",
-  "onlyWhenIdle": false,
-  "idleSeconds": 20,
   "startWithWindows": false,
   "startInactive": false
 }
@@ -169,6 +164,10 @@ be read, Wakeful keeps a copy as `settings.json.bad`, starts with the defaults a
 notification. If another program has the file locked, Wakeful uses the defaults for now and
 leaves the file as it is. Settings then warns you, because saving would replace your settings.
 
+Up to 0.4.3, waiting while you use the PC was an option with a second number (`onlyWhenIdle` and
+`idleSeconds`). Now it's always on and uses the interval. Wakeful ignores the two old entries and
+removes them the next time it saves.
+
 ## Command line
 
 ```text
@@ -177,7 +176,7 @@ wakeful.exe [seconds] [--key NAME] [--mode key|stes] [--startoff] [--exit-after 
 
 | Option | Example | Description |
 | --- | --- | --- |
-| `seconds` | `wakeful.exe 30` | The time between key presses, from 1 to 3600 seconds. Not used with `--mode stes`. |
+| `seconds` | `wakeful.exe 30` | The seconds without input before each key press, from 1 to 3600. Not used with `--mode stes`. |
 | `--key NAME` | `--key F16` | The key to press. Use a name (`F13`–`F24`, `Shift`, `ScrollLock`, `A`, `Space`…) or a hex virtual-key code (`0x7F`). It uses key-press mode for this run, unless you also give `--mode stes`, which ignores the key. |
 | `--mode key\|stes` | `--mode stes` | `key` simulates a key press. `stes` tells Windows to stay awake, without any input. |
 | `--startoff` | `--startoff` | Starts inactive (the empty cup). |
@@ -189,8 +188,7 @@ Options can also be written as `--key=F16`, `-key F16` or `/key:F16`, and they a
 Command-line options are **temporary and never saved**. They override your saved settings until you
 exit Wakeful or click **Save** in Settings. The Settings window always shows your saved settings,
 with a note at the top while command-line options are in use. (`--exit-after` keeps counting after
-you save.) Anything you don't give on the command line, such as **Only press keys when I'm away**,
-still comes from your saved settings.
+you save.) Anything you don't give on the command line still comes from your saved settings.
 
 If Wakeful is already running, starting it again sends the arguments to the running copy
 through a named pipe. The new process then exits. For example:
@@ -199,7 +197,7 @@ through a named pipe. The new process then exits. For example:
 :: Quit after two hours (stays awake until then, unless Wakeful is Inactive)
 wakeful.exe --exit-after 120
 
-:: Switch the running copy to F16 every 30 seconds
+:: Switch the running copy to F16 after every 30 seconds without input
 wakeful.exe 30 --key F16
 
 :: Turn the running copy off
@@ -215,9 +213,10 @@ Wakeful has two ways to keep the PC awake.
 
 ### 1. Simulate a key press (the default)
 
-Every *N* seconds, Wakeful calls [`SendInput`][sendinput] with a key-down and a key-up event for
-the chosen key. Windows treats this injected input like real typing, so it resets the
-**system idle timer**. Every feature that watches that timer then sees you as present.
+Once there has been no input for *N* seconds, Wakeful calls [`SendInput`][sendinput] with a
+key-down and a key-up event for the chosen key. Windows treats this injected input like real typing,
+so it resets the **system idle timer**. Every feature that watches that timer then sees you as
+present.
 
 - ✅ Stops sleep, the display turning off, the screen saver and the lock screen, including the
   Group Policy "machine inactivity limit".
@@ -233,11 +232,10 @@ the chosen key. Windows treats this injected input like real typing, so it reset
   the PC.
 - ⚠️ Some games and remote-desktop tools may react to the injected key.
 
-**Only press keys when I'm away** avoids the key reaching your apps at all while you work. Each
-second, Wakeful reads the time of the last input from [`GetLastInputInfo`][lastinput]. That time
-also counts Wakeful's own presses, so right after each press Wakeful reads the exact time
-Windows recorded for it. Any input with a different time is you, so moving the mouse, clicking
-or typing pauses the presses within about a second. No keyboard hook is installed.
+While you use the PC, your own input resets that timer, so a key press would add nothing. Wakeful
+therefore waits: it reads the time of the last input from [`GetLastInputInfo`][lastinput] and presses
+only when *N* seconds have passed since then. Its own presses count as input too, so the next one
+comes *N* seconds later, or not at all when you're back. No keyboard hook is installed.
 
 ### 2. Tell Windows to stay awake (no input)
 

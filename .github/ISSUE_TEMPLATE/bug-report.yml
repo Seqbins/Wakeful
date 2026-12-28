@@ -26,7 +26,6 @@ body:
       description: From **Settings**.
       options:
         - Simulate a key press
-        - Simulate a key press, only when I'm away
         - Tell Windows to stay awake (no input)
     validations:
       required: true

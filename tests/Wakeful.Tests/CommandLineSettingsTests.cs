@@ -26,15 +26,14 @@ public sealed class CommandLineSettingsTests
     {
         app.ForwardArgumentsForTests("1", "--key", "Shift");
         var form = OpenSettings(app);
-        form.OnlyWhenIdleForTests.Checked = true;
+        form.IntervalBoxForTests.Value = 240;
 
         form.SaveButtonForTests.PerformClick();
 
         var saved = store.Load();
-        Assert.Equal(59, saved.IntervalSeconds);
+        Assert.Equal(240, saved.IntervalSeconds);
         Assert.Equal("F15", saved.Key);
-        Assert.True(saved.OnlyWhenIdle);
-        Assert.Contains("F15 every 59 s", app.TooltipForTests, StringComparison.Ordinal);
+        Assert.Contains("F15 every 240 s", app.TooltipForTests, StringComparison.Ordinal);
     });
 
     [Fact]

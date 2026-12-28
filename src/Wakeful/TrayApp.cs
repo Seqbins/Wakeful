@@ -546,7 +546,7 @@ internal sealed class TrayApp : ApplicationContext
 
         ShowBalloon(
             "Wakeful is running in the tray",
-            "Double-click the cup to turn it on or off. Tip: drag the cup out of the ^ menu so it's always visible.",
+            "Double-click the cup to turn it on or off. It waits while you use the PC. Tip: drag the cup out of the ^ menu so it's always visible.",
             ToolTipIcon.Info);
     }
 
@@ -757,15 +757,13 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         var seconds = (int)options.Interval.TotalSeconds;
-        return options.IdleThreshold is { } idle
-            ? $"{options.Key.DisplayName} every {seconds} s after {(int)idle.TotalSeconds} s idle"
-            : $"presses {options.Key.DisplayName} every {seconds} s";
+        return $"presses {options.Key.DisplayName} every {seconds} s without input";
     }
 
     private string DescribeState()
     {
         var state = !_service.IsActive ? "Inactive"
-            : _service.IsWaitingForIdle ? "Active, paused while you use the PC"
+            : _service.IsWaitingForUser ? "Active, paused while you use the PC"
             : "Active";
         if (_service.IsActive && _countdown.IsRunning)
         {

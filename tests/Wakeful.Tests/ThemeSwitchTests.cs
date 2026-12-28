@@ -43,7 +43,7 @@ public sealed class ThemeSwitchTests
             using var help = new HelpForm("Unknown option.");
             using var about = new AboutForm(Path.Combine(Path.GetTempPath(), "settings.json"), _ => throw new InvalidOperationException("must not check"));
             using var custom = new CustomDurationForm(TimeSpan.FromMinutes(90), _ => { });
-            using var settings = new SettingsForm(new AppSettings { OnlyWhenIdle = true }, Path.Combine(Path.GetTempPath(), "settings.json"), _ => SaveResult.Ok);
+            using var settings = new SettingsForm(new AppSettings(), Path.Combine(Path.GetTempPath(), "settings.json"), _ => SaveResult.Ok);
             Form[] windows = [help, about, custom, settings];
             foreach (var window in windows)
             {

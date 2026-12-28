@@ -10,7 +10,7 @@ public sealed class SettingsFormTests
     [
         new AppSettings(),
         new AppSettings { Mode = KeepAwakeMode.ExecutionState },
-        new AppSettings { OnlyWhenIdle = true, IdleSeconds = 45, IntervalSeconds = 30 },
+        new AppSettings { IntervalSeconds = 3600 },
         new AppSettings { Key = "Space", StartWithWindows = true, StartInactive = true }, // captured key
     ];
 
@@ -29,7 +29,7 @@ public sealed class SettingsFormTests
         AppSettings? saved = null;
         StaThread.Run(() =>
         {
-            var initial = new AppSettings { IntervalSeconds = 30, OnlyWhenIdle = true, IdleSeconds = 25 };
+            var initial = new AppSettings { IntervalSeconds = 30, StartInactive = true };
             using var form = new SettingsForm(initial, SettingsPath, s => { saved = s; return SaveResult.Ok; });
             form.Show();
             form.SaveButtonForTests.PerformClick();
@@ -39,8 +39,7 @@ public sealed class SettingsFormTests
         Assert.NotNull(saved);
         Assert.Equal(30, saved.IntervalSeconds);
         Assert.Equal("F15", saved.Key);
-        Assert.True(saved.OnlyWhenIdle);
-        Assert.Equal(25, saved.IdleSeconds);
+        Assert.True(saved.StartInactive);
     }
 
     [Fact]
@@ -64,7 +63,7 @@ public sealed class SettingsFormTests
         using var form = new SettingsForm(new AppSettings(), SettingsPath, _ => throw new InvalidOperationException("must not save"));
         form.ConfirmDiscard = _ => { asked++; return false; }; // "No, keep editing"
         form.Show();
-        form.OnlyWhenIdleForTests.Checked = true;
+        form.StartInactiveForTests.Checked = true;
 
         form.CancelButtonForTests.PerformClick();
 
@@ -135,7 +134,7 @@ public sealed class SettingsFormTests
         form.ShowProblem = (_, problem) => problems.Add(problem);
         form.Show();
         form.StartWithWindowsForTests.Checked = true;
-        form.OnlyWhenIdleForTests.Checked = true;
+        form.StartInactiveForTests.Checked = true;
 
         form.SaveButtonForTests.PerformClick();
         Assert.Equal(["a problem"], problems);
@@ -166,15 +165,41 @@ public sealed class SettingsFormTests
         Assert.Equal(1740, saved?.IntervalSeconds);
     }
 
-    [Theory]
-    [InlineData(246, 240, "First press after 240 s away, then every 246 s. Longest time without input: about 246 s.")]
-    [InlineData(1, 240, "First press after 240 s away, then every 1 s. Longest time without input: about 240 s.")]
-    public void The_hint_explains_both_numbers(int interval, int idle, string expected) => StaThread.Run(() =>
+    [Fact]
+    public void The_hint_explains_the_interval_and_follows_it() => StaThread.Run(() =>
     {
-        using var form = new SettingsForm(new AppSettings { OnlyWhenIdle = true, IntervalSeconds = interval, IdleSeconds = idle }, SettingsPath, _ => SaveResult.Ok);
+        using var form = new SettingsForm(new AppSettings { IntervalSeconds = 1740 }, SettingsPath, _ => SaveResult.Ok);
+        form.Show();
+        Assert.Equal("Waits while you use the PC. Presses after 1740 s without input, then every 1740 s.", form.IntervalHintForTests.Text);
+
+        form.IntervalBoxForTests.Value = 240;
+        Assert.Contains("after 240 s", form.IntervalHintForTests.Text, StringComparison.Ordinal);
+
+        form.NoInputModeForTests.Checked = true;
+        Assert.Equal("Only used in key-press mode.", form.IntervalHintForTests.Text);
+        form.CloseWithoutPrompt();
+    });
+
+    [Fact]
+    public void The_mode_comes_first_then_the_key_then_the_interval() => StaThread.Run(() =>
+    {
+        using var form = new SettingsForm(new AppSettings(), SettingsPath, _ => SaveResult.Ok);
         form.Show();
 
-        Assert.Equal(expected, form.IdleHintForTests.Text);
+        int Top(Control control) => form.PointToClient(control.PointToScreen(Point.Empty)).Y;
+        Assert.True(Top(form.NoInputModeForTests) < Top(form.KeyBoxForTests));
+        Assert.True(Top(form.KeyBoxForTests) < Top(form.IntervalBoxForTests));
+        Assert.True(Top(form.IntervalBoxForTests) < Top(form.StartWithWindowsForTests));
+
+        // The Tab key follows the same order.
+        var order = new List<Control>();
+        for (var c = form.GetNextControl(form, true); c is not null; c = form.GetNextControl(c, true))
+        {
+            order.Add(c);
+        }
+
+        Assert.True(order.IndexOf(form.NoInputModeForTests) < order.IndexOf(form.KeyBoxForTests));
+        Assert.True(order.IndexOf(form.KeyBoxForTests) < order.IndexOf(form.IntervalBoxForTests));
         form.CloseWithoutPrompt();
     });
 

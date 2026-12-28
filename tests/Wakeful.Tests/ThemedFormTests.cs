@@ -11,7 +11,7 @@ public sealed class ThemedFormTests
         using var form = new SettingsForm(new AppSettings(), Path.Combine(Path.GetTempPath(), "settings.json"), _ => SaveResult.Ok);
         form.Show();
         form.IntervalBoxForTests.Value = 120;
-        form.OnlyWhenIdleForTests.Checked = true;
+        form.StartInactiveForTests.Checked = true;
         form.KeyBoxForTests.SelectedIndex = 1;
         var place = form.Location;
         var handle = form.Handle;
@@ -22,7 +22,7 @@ public sealed class ThemedFormTests
         Assert.True(form.Visible);
         Assert.Equal(place, form.Location);
         Assert.Equal(120, form.IntervalBoxForTests.Value);
-        Assert.True(form.OnlyWhenIdleForTests.Checked);
+        Assert.True(form.StartInactiveForTests.Checked);
         Assert.Equal("F14", form.KeyBoxForTests.Text);
         form.CloseWithoutPrompt();
     });

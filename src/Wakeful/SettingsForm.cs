@@ -35,6 +35,11 @@ internal sealed class SettingsForm : ThemedForm
         Margin = new Padding(3, 3, 3, 10),
         Visible = false,
     };
+    private readonly RadioButton _modeKey = new() { Text = "&Simulate a key press", AutoSize = true };
+    private readonly RadioButton _modeStes = new() { Text = "&Tell Windows to stay awake (no input)", AutoSize = true };
+    private readonly ComboBox _key = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180, Anchor = AnchorStyles.Left };
+    private readonly Button _capture = new() { Text = "&Capture…", AutoSize = true, Anchor = AnchorStyles.Left };
+    private readonly Label _keyHint = Hint();
     private readonly SecondsBox _interval = new(AppSettings.MinIntervalSeconds, AppSettings.MaxIntervalSeconds, SettingsValidator.TryParseInterval);
     private readonly Label _intervalUnit = new()
     {
@@ -43,15 +48,7 @@ internal sealed class SettingsForm : ThemedForm
         Anchor = AnchorStyles.Left,
         Padding = new Padding(0, 4, 0, 0),
     };
-    private readonly RadioButton _modeKey = new() { Text = "&Simulate a key press", AutoSize = true };
-    private readonly RadioButton _modeStes = new() { Text = "&Tell Windows to stay awake (no input)", AutoSize = true };
-    private readonly ComboBox _key = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180, Anchor = AnchorStyles.Left };
-    private readonly Button _capture = new() { Text = "&Capture…", AutoSize = true, Anchor = AnchorStyles.Left };
-    private readonly Label _keyHint = Hint();
-    private readonly CheckBox _onlyWhenIdle = new() { Text = "Only press keys when I'm &away, after", AutoSize = true, Anchor = AnchorStyles.Left };
-    private readonly SecondsBox _idle = new(AppSettings.MinIdleSeconds, AppSettings.MaxIdleSeconds, SettingsValidator.TryParseIdleSeconds);
-    private readonly Label _idleUnit = new() { Text = "seconds without input", AutoSize = true, Anchor = AnchorStyles.Left, Padding = new Padding(0, 4, 0, 0) };
-    private readonly Label _idleHint = Hint();
+    private readonly Label _intervalHint = Hint();
     private readonly CheckBox _startWithWindows = new() { Text = StartupRegistration.Label(turnedOffInWindows: false), AutoSize = true };
     private readonly LinkLabel _startupApps = new() { Text = "Open Startup apps", AutoSize = true, Anchor = AnchorStyles.Left, Visible = false };
     private readonly CheckBox _startInactive = new() { Text = "Start &inactive", AutoSize = true };
@@ -95,15 +92,13 @@ internal sealed class SettingsForm : ThemedForm
 
     internal NumericUpDown IntervalBoxForTests => _interval;
 
-    internal NumericUpDown IdleBoxForTests => _idle;
-
-    internal CheckBox OnlyWhenIdleForTests => _onlyWhenIdle;
+    internal CheckBox StartInactiveForTests => _startInactive;
 
     internal Label CommandLineNoteForTests => _commandLineNote;
 
     internal Label FileWarningForTests => _fileWarning;
 
-    internal Label IdleHintForTests => _idleHint;
+    internal Label IntervalHintForTests => _intervalHint;
 
     internal CheckBox StartWithWindowsForTests => _startWithWindows;
 
@@ -144,9 +139,7 @@ internal sealed class SettingsForm : ThemedForm
         RefreshStartupState();
 
         _modeKey.CheckedChanged += (_, _) => OnModeChanged();
-        _onlyWhenIdle.CheckedChanged += (_, _) => UpdateEnabledControls();
-        _interval.ValueChanged += (_, _) => UpdateIdleHint();
-        _idle.ValueChanged += (_, _) => UpdateIdleHint();
+        _interval.ValueChanged += (_, _) => UpdateIntervalHint();
         _key.SelectedIndexChanged += OnKeySelected;
         _capture.Click += (_, _) => BeginCapture();
         _startupApps.LinkClicked += (_, _) => _startup?.OpenStartupApps();
@@ -162,7 +155,7 @@ internal sealed class SettingsForm : ThemedForm
         _commandLineNote.ForeColor = Theme.AccentText;
         Theme.StyleLink(_startupApps);
         Theme.StyleLink(_fileLink);
-        UpdateIdleHint();
+        UpdateIntervalHint();
         if (_capturing)
         {
             _keyHint.ForeColor = Theme.AccentText;
@@ -320,9 +313,6 @@ internal sealed class SettingsForm : ThemedForm
         grid.Controls.Add(_commandLineNote);
         grid.SetColumnSpan(_commandLineNote, 2);
 
-        // Interval
-        AddRow(grid, "&Interval:", Flow(_interval, _intervalUnit));
-
         // Mode
         var modeBox = new GroupBox { Text = "Mode", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Padding = new Padding(8) };
         var modeFlow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
@@ -337,14 +327,10 @@ internal sealed class SettingsForm : ThemedForm
         grid.Controls.Add(new Label { AutoSize = true });
         grid.Controls.Add(_keyHint);
 
-        // Only when idle
-        var idleRow = Flow(_onlyWhenIdle, _idle, _idleUnit);
-        idleRow.Margin = new Padding(0, 2, 0, 0);
-        grid.Controls.Add(idleRow);
-        grid.SetColumnSpan(idleRow, 2);
-        _idleHint.Margin = new Padding(20, 0, 3, 6);
-        grid.Controls.Add(_idleHint);
-        grid.SetColumnSpan(_idleHint, 2);
+        // Interval
+        AddRow(grid, "&Interval:", Flow(_interval, _intervalUnit));
+        grid.Controls.Add(new Label { AutoSize = true });
+        grid.Controls.Add(_intervalHint);
 
         // Options
         var checks = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 4) };
@@ -385,8 +371,6 @@ internal sealed class SettingsForm : ThemedForm
         _interval.Value = Math.Clamp(settings.IntervalSeconds, AppSettings.MinIntervalSeconds, AppSettings.MaxIntervalSeconds);
         _modeKey.Checked = settings.Mode == KeepAwakeMode.KeyPress;
         _modeStes.Checked = settings.Mode == KeepAwakeMode.ExecutionState;
-        _onlyWhenIdle.Checked = settings.OnlyWhenIdle;
-        _idle.Value = Math.Clamp(settings.IdleSeconds, AppSettings.MinIdleSeconds, AppSettings.MaxIdleSeconds);
         _startWithWindows.Checked = settings.StartWithWindows;
         _startInactive.Checked = settings.StartInactive;
 
@@ -418,8 +402,6 @@ internal sealed class SettingsForm : ThemedForm
         _interval.Text,
         _modeKey.Checked,
         _lastKeyItem?.Key.Code,
-        _onlyWhenIdle.Checked,
-        _idle.Text,
         _startInactive.Checked);
 
     private void SelectKey(VirtualKey key)
@@ -506,11 +488,8 @@ internal sealed class SettingsForm : ThemedForm
         _intervalUnit.Enabled = keyMode;
         _key.Enabled = keyMode && !_capturing;
         _capture.Enabled = keyMode && !_capturing;
-        _onlyWhenIdle.Enabled = keyMode;
-        _idle.Enabled = keyMode && _onlyWhenIdle.Checked;
-        _idleUnit.Enabled = _idle.Enabled;
         UpdateKeyHint();
-        UpdateIdleHint();
+        UpdateIntervalHint();
     }
 
     private void UpdateKeyHint()
@@ -547,29 +526,13 @@ internal sealed class SettingsForm : ThemedForm
         }
     }
 
-    private void UpdateIdleHint()
+    private void UpdateIntervalHint()
     {
-        _idleHint.ForeColor = Theme.HintText;
-        if (!_modeKey.Checked)
-        {
-            _idleHint.Text = "Only used in key-press mode.";
-            return;
-        }
-
+        _intervalHint.ForeColor = Theme.HintText;
         var interval = (int)_interval.Value;
-        if (!_onlyWhenIdle.Checked)
-        {
-            _idleHint.Text = $"Presses every {interval} s, even while you are using the PC.";
-            return;
-        }
-
-        var maxGap = SettingsValidator.MaxSecondsWithoutInput(new AppSettings
-        {
-            IntervalSeconds = interval,
-            OnlyWhenIdle = true,
-            IdleSeconds = (int)_idle.Value,
-        });
-        _idleHint.Text = $"First press after {(int)_idle.Value} s away, then every {interval} s. Longest time without input: about {maxGap} s.";
+        _intervalHint.Text = _modeKey.Checked
+            ? $"Waits while you use the PC. Presses after {interval} s without input, then every {interval} s."
+            : "Only used in key-press mode.";
     }
 
     private void OnSave()
@@ -579,13 +542,6 @@ internal sealed class SettingsForm : ThemedForm
         if (!valid)
         {
             _errors.SetError(_interval, intervalError);
-        }
-
-        var idleValid = _idle.TryGetSeconds(out var idleSeconds, out var idleError);
-        if (!idleValid)
-        {
-            _errors.SetError(_idle, idleError);
-            valid = false;
         }
 
         var keyName = (_key.SelectedItem as KeyItem is { IsCaptureCommand: false } item) ? item.Key.Name : null;
@@ -605,8 +561,6 @@ internal sealed class SettingsForm : ThemedForm
             IntervalSeconds = seconds,
             Key = keyName!,
             Mode = _modeStes.Checked ? KeepAwakeMode.ExecutionState : KeepAwakeMode.KeyPress,
-            OnlyWhenIdle = _onlyWhenIdle.Checked,
-            IdleSeconds = idleSeconds,
             StartWithWindows = StartWithWindowsChoice,
             StartInactive = _startInactive.Checked,
         };

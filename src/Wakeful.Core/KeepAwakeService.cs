@@ -3,14 +3,13 @@ using System.ComponentModel;
 namespace Wakeful.Core;
 
 /// <summary>What the keep-awake loop does and how often.</summary>
-/// <param name="Interval">Time between key presses; in execution-state mode, between renewals of the request.</param>
+/// <param name="Interval">
+/// In key-press mode, how long there must be no input before a press; in execution-state mode, the
+/// time between renewals of the request.
+/// </param>
 /// <param name="Key">Key to press in key-press mode.</param>
 /// <param name="Mode">Key press or execution state.</param>
-/// <param name="IdleThreshold">
-/// Key-press mode only. When set, presses are skipped while the user is at the PC and start once
-/// there has been no real input for this long. Null presses on every interval.
-/// </param>
-public sealed record KeepAwakeOptions(TimeSpan Interval, VirtualKey Key, KeepAwakeMode Mode, TimeSpan? IdleThreshold = null)
+public sealed record KeepAwakeOptions(TimeSpan Interval, VirtualKey Key, KeepAwakeMode Mode)
 {
     /// <summary>
     /// How often execution-state mode renews its request. Windows keeps the request until it is
@@ -23,17 +22,11 @@ public sealed record KeepAwakeOptions(TimeSpan Interval, VirtualKey Key, KeepAwa
         ArgumentNullException.ThrowIfNull(settings);
         var normalized = SettingsValidator.Normalize(settings);
         var key = KeyCatalog.TryParse(normalized.Key, out var parsed) ? parsed : KeyCatalog.Default;
-        TimeSpan? idle = normalized.OnlyWhenIdle && normalized.Mode == KeepAwakeMode.KeyPress
-            ? TimeSpan.FromSeconds(normalized.IdleSeconds)
-            : null;
         var interval = normalized.Mode == KeepAwakeMode.ExecutionState
             ? ExecutionStateRenewal
             : TimeSpan.FromSeconds(normalized.IntervalSeconds);
-        return new KeepAwakeOptions(interval, key, normalized.Mode, idle);
+        return new KeepAwakeOptions(interval, key, normalized.Mode);
     }
-
-    /// <summary>True when presses only happen while the user is away.</summary>
-    public bool OnlyWhenIdle => Mode == KeepAwakeMode.KeyPress && IdleThreshold is not null;
 }
 
 /// <summary>Raised when a keep-awake pulse fails, e.g. because Windows blocked the input.</summary>
@@ -43,19 +36,21 @@ public sealed class KeepAwakeErrorEventArgs(Exception error) : EventArgs
 }
 
 /// <summary>
-/// Runs the keep-awake loop. While active, every <see cref="KeepAwakeOptions.Interval"/> it either
-/// simulates a key press or re-asserts <c>SetThreadExecutionState</c>, depending on the mode.
+/// Runs the keep-awake loop. While active, it either simulates a key press whenever Windows has had
+/// no input for <see cref="KeepAwakeOptions.Interval"/>, or holds <c>SetThreadExecutionState</c>,
+/// depending on the mode.
 /// </summary>
 /// <remarks>
 /// <para>
-/// With <see cref="KeepAwakeOptions.IdleThreshold"/> set, the timer checks every second instead.
-/// Windows' last-input time also counts Wakeful's own presses, so the service remembers when it
-/// pressed: a newer input time that does not match one of its own presses is the user.
+/// The user and Wakeful's own presses both reset Windows' last-input time, so one rule covers
+/// everything: nothing is pressed while the user is at the PC, the first press comes one interval
+/// after they stopped, and the next ones an interval apart. The timer is set for the exact moment
+/// the interval is up, and at least every second to notice the user coming back.
 /// </para>
 /// <para>
 /// Windows silently drops presses while an app running as administrator is in front. A press that
 /// counted moves the last-input time, so when it hasn't moved a second later, the press was
-/// blocked. The service then tries again every second until one gets through.
+/// blocked. It is then still due, so the service tries again every second until one gets through.
 /// </para>
 /// <c>SetThreadExecutionState</c> belongs to the calling thread, so call this class from one thread
 /// (the UI thread) and pass that thread's <see cref="SynchronizationContext"/>: timer ticks are then
@@ -71,13 +66,12 @@ public sealed class KeepAwakeService : IDisposable
     private bool _holdingExecutionState;
     private bool _disposed;
 
-    // "Only when idle" bookkeeping, all on the GetTickCount clock (ms, wraps every 49.7 days).
+    // Key-press bookkeeping, all on the GetTickCount clock (ms, wraps every 49.7 days).
     private uint _lastObservedInput;
     private uint _lastUserInput;
     private uint? _lastOwnPress;      // GetTickCount when Wakeful last pressed
     private uint? _ownPressStamp;     // the last-input time that press produced, once known
 
-    private bool _checkingPress;      // pressing on every interval: waiting to see whether a press counted
     private bool _blockReported;
     private uint? _reportedAt;        // GetTickCount of the last report, until the user is back
 
@@ -86,7 +80,6 @@ public sealed class KeepAwakeService : IDisposable
         ArgumentNullException.ThrowIfNull(native);
         ArgumentNullException.ThrowIfNull(options);
         ValidateInterval(options.Interval);
-        ValidateIdleThreshold(options.IdleThreshold);
         _native = native;
         _context = context;
         Options = options;
@@ -120,16 +113,28 @@ public sealed class KeepAwakeService : IDisposable
     public DateTimeOffset? LastPulseAt { get; private set; }
 
     /// <summary>
-    /// True while presses are on hold because the user is at the PC (only with
-    /// <see cref="KeepAwakeOptions.IdleThreshold"/>). <see cref="StateChanged"/> is raised when it changes.
+    /// True in key-press mode while presses are on hold because the user is at the PC.
+    /// <see cref="StateChanged"/> is raised when it changes.
     /// </summary>
-    public bool IsWaitingForIdle { get; private set; }
+    public bool IsWaitingForUser { get; private set; }
 
     /// <summary>True while Windows blocks the key presses.</summary>
     public bool IsBlocked { get; private set; }
 
-    /// <summary>How often the timer checks for idleness when presses only happen while the user is away.</summary>
-    internal static TimeSpan IdleCheckPeriod { get; set; } = TimeSpan.FromSeconds(1);
+    /// <summary>False in tests that drive <see cref="Pulse"/> themselves on a fake clock.</summary>
+    internal bool RunTimer { get; init; } = true;
+
+    /// <summary>What the timer was last set to in key-press mode.</summary>
+    internal TimeSpan NextCheckIn { get; private set; }
+
+    /// <summary>
+    /// The longest time between two checks in key-press mode, so that the tooltip follows the user
+    /// quickly. Also how long to wait before trying a blocked press again.
+    /// </summary>
+    private static readonly TimeSpan CheckPeriod = TimeSpan.FromSeconds(1);
+
+    /// <summary>The shortest time between two checks: the input clock only moves every 10 to 16 ms.</summary>
+    private static readonly TimeSpan MinCheckPeriod = TimeSpan.FromMilliseconds(10);
 
     /// <summary>
     /// Only used when Windows had not yet recorded Wakeful's press by the time SendInput
@@ -138,15 +143,13 @@ public sealed class KeepAwakeService : IDisposable
     internal const uint OwnInputFallbackWindowMs = 100;
 
     /// <summary>
-    /// Pressing on every interval, there is no idle time that says when the user is away. After this
-    /// long without input they are, and a blocked press is worth a notification.
+    /// With a short interval, presses also start while the user is only reading. After this long
+    /// without input they are away, and a blocked press is worth a notification.
     /// </summary>
-    internal static readonly TimeSpan AwayWithoutIdleThreshold = TimeSpan.FromMinutes(2);
+    internal static readonly TimeSpan AwayAfter = TimeSpan.FromMinutes(2);
 
     /// <summary>A user who is back this soon has just seen the report.</summary>
     internal static readonly TimeSpan JustReported = TimeSpan.FromSeconds(30);
-
-    private static readonly TimeSpan BlockedRetryPeriod = TimeSpan.FromSeconds(1);
 
     /// <summary>The input clock is this coarse, so an input time just before a press can still be that press.</summary>
     private const int TickSlackMs = 50;
@@ -185,7 +188,6 @@ public sealed class KeepAwakeService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
         ValidateInterval(options.Interval);
-        ValidateIdleThreshold(options.IdleThreshold);
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -246,13 +248,11 @@ public sealed class KeepAwakeService : IDisposable
 
             try
             {
-                if (Options.OnlyWhenIdle)
+                if (Options.Mode == KeepAwakeMode.KeyPress)
                 {
-                    waitingChanged = PulseWhenIdle(out reportBlocked, out reportBack);
-                }
-                else if (Options.Mode == KeepAwakeMode.KeyPress)
-                {
-                    reportBlocked = PulseEveryInterval(out reportBack);
+                    // Set first, so that the loop goes on even if this check fails.
+                    ScheduleCheck(CheckPeriod);
+                    waitingChanged = CheckInput(out reportBlocked, out reportBack);
                 }
                 else
                 {
@@ -291,17 +291,14 @@ public sealed class KeepAwakeService : IDisposable
     }
 
     /// <summary>
-    /// One check in "only when idle" mode: press when the user has been away for the idle
-    /// threshold and the interval has passed since Wakeful's last press. Returns true when
-    /// <see cref="IsWaitingForIdle"/> changed.
+    /// One check in key-press mode: press when there has been no input for the interval, then set the
+    /// timer for the next check. Returns true when <see cref="IsWaitingForUser"/> changed.
     /// </summary>
-    private bool PulseWhenIdle(out bool reportBlocked, out bool reportBack)
+    private bool CheckInput(out bool reportBlocked, out bool reportBack)
     {
         reportBack = false;
 
-        // Read in this order, so the last input is never newer than "now". The other way round,
-        // input arriving between the two reads would make the idle time wrap to about 49 days
-        // and Wakeful would press while the user is typing.
+        // Read in this order, so the last input is never newer than "now".
         var lastInput = _native.GetLastInputTick();
         var now = _native.GetTickCount();
 
@@ -311,7 +308,8 @@ public sealed class KeepAwakeService : IDisposable
             // anything else is the user. A time window is only the fallback, and it must stay
             // short: with a 1 s interval, all of the user's input falls within 1 s of a press.
             // While presses are blocked and tried again every second, new input is always taken
-            // to be the user: guessing wrong then only means waiting for a fresh idle period.
+            // to be the user. Guessing wrong never makes Wakeful press too early or too late, it
+            // only shows "paused" for one more interval.
             var isOwnPress = _ownPressStamp is uint stamp
                 ? lastInput == stamp
                 : !IsBlocked && _lastOwnPress is uint own && IsRightAfter(own, lastInput);
@@ -321,9 +319,8 @@ public sealed class KeepAwakeService : IDisposable
             }
             else
             {
-                // The user did something: wait for a fresh idle period before pressing again. Right
-                // after a try it may also be that press, recorded late, so say nothing about a block
-                // yet; a user who is back does more than one thing.
+                // The user did something. Right after a try it may also be that press, recorded late,
+                // so say nothing about a block yet; a user who is back does more than one thing.
                 var maybeOwn = _lastOwnPress is uint attempt && IsRightAfter(attempt, lastInput);
                 _lastUserInput = lastInput;
                 _lastOwnPress = null;
@@ -340,98 +337,57 @@ public sealed class KeepAwakeService : IDisposable
             CheckPress(press, lastInput);
         }
 
-        var userIdle = TimeSpan.FromMilliseconds(unchecked(now - _lastUserInput));
-        var waiting = userIdle < Options.IdleThreshold!.Value;
-        var changed = waiting != IsWaitingForIdle;
-        IsWaitingForIdle = waiting;
+        var waiting = Elapsed(_lastUserInput, now) < Options.Interval;
+        var changed = waiting != IsWaitingForUser;
+        IsWaitingForUser = waiting;
 
-        if (!waiting)
+        var withoutInput = Elapsed(lastInput, now);
+        var untilDue = Options.Interval - withoutInput;
+        if (untilDue <= TimeSpan.Zero)
         {
-            var due = _lastOwnPress is not uint previous
-                || IsBlocked // try again on every check until a press gets through
-                || TimeSpan.FromMilliseconds(unchecked(now - previous)) >= Options.Interval;
-            if (due)
-            {
-                // Recorded before sending so the press is recognized even if sending throws part-way.
-                _lastOwnPress = now;
-                _ownPressStamp = null;
-                Press();
+            // Recorded before sending so the press is recognized even if sending throws part-way.
+            _lastOwnPress = now;
+            _ownPressStamp = null;
+            Press();
 
-                var afterPress = _native.GetLastInputTick();
-                if (afterPress != lastInput)
-                {
-                    // Windows has recorded the press: remember its exact time.
-                    _ownPressStamp = afterPress;
-                    _lastObservedInput = afterPress;
-                }
+            var afterPress = _native.GetLastInputTick();
+            if (afterPress != lastInput)
+            {
+                // Windows has recorded the press: remember its exact time.
+                _ownPressStamp = afterPress;
+                _lastObservedInput = afterPress;
+                untilDue = Options.Interval - Elapsed(afterPress, _native.GetTickCount());
+            }
+            else
+            {
+                // Not yet, or it was blocked. Look again soon.
+                untilDue = CheckPeriod < Options.Interval ? CheckPeriod : Options.Interval;
             }
         }
 
-        reportBlocked = ShouldReportBlock(now);
+        ScheduleCheck(untilDue);
+        reportBlocked = withoutInput >= AwayAfter && ShouldReportBlock(now);
         return changed;
     }
 
-    /// <summary>
-    /// One press on every interval. When Windows hasn't recorded the press, looks again a second
-    /// later, and while presses are blocked tries again every second. Returns true when the block
-    /// should be reported.
-    /// </summary>
-    private bool PulseEveryInterval(out bool reportBack)
+    /// <summary>Sets the timer for the next check, a second from now at the latest.</summary>
+    private void ScheduleCheck(TimeSpan untilDue)
     {
-        reportBack = false;
-        if (!_checkingPress && _reportedAt is not null && _native.GetLastInputTick() != _ownPressStamp)
-        {
-            // The block ended by itself, and since then there was input that wasn't Wakeful's.
-            reportBack = TakeReportForUser(_native.GetTickCount());
-        }
+        NextCheckIn = NextCheck(untilDue);
+        _timer?.Change(NextCheckIn, Timeout.InfiniteTimeSpan);
+    }
 
-        if (_checkingPress && _lastOwnPress is uint press)
-        {
-            var wasBlocked = IsBlocked;
-            var input = _native.GetLastInputTick();
-            CheckPress(press, input);
-            if (!IsBlocked)
-            {
-                // Right after the try it may be that press, recorded late: then only later input
-                // is surely the user.
-                _ownPressStamp = input;
-                reportBack = wasBlocked && !IsRightAfter(press, input) && TakeReportForUser(_native.GetTickCount());
-                // It counted after all, or the user is back: carry on with the usual interval.
-                _checkingPress = false;
-                var sincePress = TimeSpan.FromMilliseconds(unchecked(_native.GetTickCount() - press));
-                var untilNext = Options.Interval - sincePress;
-                _timer?.Change(untilNext > TimeSpan.Zero ? untilNext : TimeSpan.Zero, Options.Interval);
-                return false;
-            }
-        }
+    private static TimeSpan NextCheck(TimeSpan untilDue) =>
+        untilDue < MinCheckPeriod ? MinCheckPeriod : untilDue > CheckPeriod ? CheckPeriod : untilDue;
 
-        var now = _native.GetTickCount();
-        _lastOwnPress = now;
-        Press();
-
-        var lastInput = _native.GetLastInputTick();
-        if (HasCounted(now, lastInput))
-        {
-            EndBlock();
-            _ownPressStamp = lastInput;
-            if (_checkingPress)
-            {
-                _checkingPress = false;
-                _timer?.Change(Options.Interval, Options.Interval);
-            }
-
-            return false;
-        }
-
-        if (!_checkingPress)
-        {
-            _checkingPress = true;
-            var retry = BlockedRetryPeriod < Options.Interval ? BlockedRetryPeriod : Options.Interval;
-            _timer?.Change(retry, retry);
-        }
-
-        var withoutInput = TimeSpan.FromMilliseconds(unchecked(now - lastInput));
-        return withoutInput >= AwayWithoutIdleThreshold && ShouldReportBlock(now);
+    /// <summary>
+    /// The time from <paramref name="from"/> to <paramref name="to"/> on the GetTickCount clock. Input
+    /// can be stamped a moment after "now"; that counts as no time at all, not as 49 days.
+    /// </summary>
+    private static TimeSpan Elapsed(uint from, uint to)
+    {
+        var elapsed = unchecked(to - from);
+        return elapsed > uint.MaxValue - 1_000 ? TimeSpan.Zero : TimeSpan.FromMilliseconds(elapsed);
     }
 
     /// <summary>
@@ -492,7 +448,7 @@ public sealed class KeepAwakeService : IDisposable
     private bool TakeReportForUser(uint now)
     {
         var missed = _reportedAt is uint reported
-            && TimeSpan.FromMilliseconds(unchecked(now - reported)) >= JustReported;
+            && Elapsed(reported, now) >= JustReported;
         _reportedAt = null;
         return missed;
     }
@@ -525,28 +481,30 @@ public sealed class KeepAwakeService : IDisposable
 
         _lastOwnPress = null;
         _ownPressStamp = null;
-        _checkingPress = false;
         _reportedAt = null;
         EndBlock();
 
-        var period = Options.Interval;
-        if (Options.OnlyWhenIdle)
+        IsActive = true;
+        var generation = ++_generation;
+        if (Options.Mode == KeepAwakeMode.KeyPress)
         {
             // Whatever happened before Wakeful became active counts as the user's last input.
             _lastObservedInput = _lastUserInput = _native.GetLastInputTick();
-            IsWaitingForIdle = true;
-            period = IdleCheckPeriod < Options.Interval ? IdleCheckPeriod : Options.Interval;
+            IsWaitingForUser = true;
+            var untilDue = Options.Interval - Elapsed(_lastUserInput, _native.GetTickCount());
+            _timer = RunTimer ? new Timer(OnTimer, generation, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan) : null;
+            ScheduleCheck(untilDue);
         }
-
-        IsActive = true;
-        var generation = ++_generation;
-        _timer = new Timer(OnTimer, generation, period, period);
+        else
+        {
+            _timer = RunTimer ? new Timer(OnTimer, generation, Options.Interval, Options.Interval) : null;
+        }
     }
 
     private void StopCore()
     {
         IsActive = false;
-        IsWaitingForIdle = false;
+        IsWaitingForUser = false;
         EndBlock();
         _generation++;
         _timer?.Dispose();
@@ -581,15 +539,6 @@ public sealed class KeepAwakeService : IDisposable
                 var (service, gen) = ((KeepAwakeService, int))s!;
                 service.Pulse(gen);
             }, (this, generation));
-        }
-    }
-
-    private static void ValidateIdleThreshold(TimeSpan? threshold)
-    {
-        if (threshold is { } value
-            && (value <= TimeSpan.Zero || value > TimeSpan.FromSeconds(AppSettings.MaxIdleSeconds)))
-        {
-            throw new ArgumentOutOfRangeException(nameof(threshold), threshold, SettingsValidator.IdleRangeMessage);
         }
     }
 
