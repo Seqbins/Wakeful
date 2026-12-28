@@ -33,7 +33,7 @@ public sealed class CommandLineSettingsTests
         var saved = store.Load();
         Assert.Equal(240, saved.IntervalSeconds);
         Assert.Equal("F15", saved.Key);
-        Assert.Contains("F15 every 240 s", app.TooltipForTests, StringComparison.Ordinal);
+        Assert.Contains("(presses F15 every 240 s while you're away)", app.TooltipForTests, StringComparison.Ordinal);
     });
 
     [Fact]

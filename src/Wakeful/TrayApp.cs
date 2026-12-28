@@ -757,7 +757,7 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         var seconds = (int)options.Interval.TotalSeconds;
-        return $"presses {options.Key.DisplayName} every {seconds} s without input";
+        return $"presses {options.Key.DisplayName} every {seconds} s while you're away";
     }
 
     private string DescribeState()
