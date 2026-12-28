@@ -36,7 +36,7 @@ Caffeine.
 ## Features
 
 - **Lives in the tray.** No main window: double-click the cup to turn Wakeful on or off. It starts on.
-- **Presses a harmless key.** **F15** after every **59 s** without input by default. You choose the key and the interval, and keys with side effects are refused.
+- **Presses a harmless key.** **F15** after every **45 s** without input by default. You choose the key and the interval, and keys with side effects are refused.
 - **Only when you're away.** It waits while you use the mouse or keyboard, so nothing reaches your game or app.
 - **Activate for a set time.** From 1 minute to 24 hours. Then it turns itself off and tells you.
 - **Tell Windows to stay awake.** The other mode: it keeps the PC on without pressing anything.
@@ -140,7 +140,7 @@ the last time you entered until Wakeful exits.
 | --- | --- | --- |
 | Mode | Simulate a key press | Or **Tell Windows to stay awake**, which sends no input. See [How it works](#how-it-works). |
 | Key to press | `F15` | F13–F24, Shift, Scroll Lock, or **Press a key to capture…** / **Capture…** to choose any other key. Wakeful warns you if the key might type into the app you are using, and refuses the Windows and Sleep keys, media and volume keys, and mouse buttons. |
-| Interval (seconds) | `59` | From 1 to 3600. Key-press mode only. Wakeful waits while you use the mouse or keyboard. It presses the key once there has been no input for this long, and then again each time it has passed. Windows' shortest idle timeout is 1 minute, so a value under 60 is enough. Not every controller counts as input, see [Before you use it](#before-you-use-it). |
+| Interval (seconds) | `45` | From 1 to 3600. Key-press mode only. Wakeful waits while you use the mouse or keyboard. It presses the key once there has been no input for this long, and then again each time it has passed. Stay at least 10 seconds below the timeout you want to beat, because Windows makes the screen black a few seconds before its time is up. The shortest timeout is 1 minute, so the default beats them all. Not every controller counts as input, see [Before you use it](#before-you-use-it). |
 | Start with Windows | Off | Adds `Wakeful` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If you turn Wakeful off under **Startup apps** in Task Manager, the menu and Settings show *off in Task Manager*, and clicking the menu item opens Windows' Startup apps page. Wakeful never changes that switch itself. |
 | Start inactive | Off | Wakeful starts with the empty cup, so you turn it on when you need it. |
 
@@ -151,7 +151,7 @@ anything. The settings are in `%APPDATA%\Wakeful\settings.json`:
 
 ```json
 {
-  "intervalSeconds": 59,
+  "intervalSeconds": 45,
   "key": "F15",
   "mode": "KeyPress",
   "startWithWindows": false,

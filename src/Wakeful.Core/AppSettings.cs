@@ -16,7 +16,13 @@ public enum KeepAwakeMode
 /// <summary>User settings persisted to <c>%APPDATA%\Wakeful\settings.json</c>.</summary>
 public sealed class AppSettings
 {
-    public const int DefaultIntervalSeconds = 59;
+    /// <summary>
+    /// Beats Windows' shortest timeouts, which are one minute. It can't be just under a minute: Windows
+    /// already blacks the screen about 5 seconds before it turns it off, without telling programs, and
+    /// may dim laptop screens 10 seconds before.
+    /// </summary>
+    public const int DefaultIntervalSeconds = 45;
+
     public const int MinIntervalSeconds = 1;
     public const int MaxIntervalSeconds = 3600;
     public const string DefaultKey = "F15";

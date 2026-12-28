@@ -387,13 +387,13 @@ public sealed class KeepAwakeServiceTests
     }
 
     /// <summary>
-    /// The default of 59 s has to beat a one-minute timeout, so a press may not wait for a check
+    /// Users set the interval close to a timeout they want to beat, so a press may not wait for a check
     /// that comes only once a second.
     /// </summary>
     [Theory]
     [InlineData(1, false)]
-    [InlineData(59, false)]
-    [InlineData(59, true)]
+    [InlineData(45, false)]
+    [InlineData(45, true)]
     [InlineData(1740, false)]
     public void A_press_comes_at_the_moment_the_interval_is_up(int interval, bool stampLate)
     {

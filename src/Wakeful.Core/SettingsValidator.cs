@@ -11,7 +11,7 @@ public static class SettingsValidator
     public static bool IsValidInterval(int seconds) =>
         seconds is >= AppSettings.MinIntervalSeconds and <= AppSettings.MaxIntervalSeconds;
 
-    /// <summary>Parses an interval typed by the user, e.g. "59".</summary>
+    /// <summary>Parses an interval typed by the user, e.g. "45".</summary>
     public static bool TryParseInterval(string? text, out int seconds, out string? error)
     {
         seconds = 0;

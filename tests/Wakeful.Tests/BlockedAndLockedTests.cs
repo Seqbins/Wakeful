@@ -65,7 +65,7 @@ public sealed class BlockedAndLockedTests
             Assert.True(app.LastBalloonForTests?.Text.Length < 130, "Windows cuts long notifications off");
             app.ShowSettingsForTests();
             Assert.True(app.SettingsFormForTests!.FileWarningForTests.Visible);
-            Assert.Equal(59, app.SettingsFormForTests.IntervalBoxForTests.Value);
+            Assert.Equal(45, app.SettingsFormForTests.IntervalBoxForTests.Value);
             app.ExitThread();
         }
 

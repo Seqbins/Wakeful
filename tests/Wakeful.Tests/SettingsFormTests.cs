@@ -170,10 +170,20 @@ public sealed class SettingsFormTests
     {
         using var form = new SettingsForm(new AppSettings { IntervalSeconds = 1740 }, SettingsPath, _ => SaveResult.Ok);
         form.Show();
-        Assert.Equal("Waits while you use the PC. Presses after 1740 s without input, then every 1740 s.", form.IntervalHintForTests.Text);
+        Assert.Equal("Waits while you use the PC. Presses after 1740\u00A0s without input, then every 1740\u00A0s.", form.IntervalHintForTests.Text);
 
         form.IntervalBoxForTests.Value = 240;
-        Assert.Contains("after 240 s", form.IntervalHintForTests.Text, StringComparison.Ordinal);
+        Assert.Contains("after 240\u00A0s", form.IntervalHintForTests.Text, StringComparison.Ordinal);
+
+        // While typing, before Enter or Tab: NumericUpDown.Value is still the old number here.
+        var typed = form.IntervalBoxForTests.Controls.OfType<TextBox>().Single();
+        typed.Text = "10";
+        Assert.Contains("after 10\u00A0s", form.IntervalHintForTests.Text, StringComparison.Ordinal);
+        typed.Text = string.Empty;
+        Assert.Equal("Enter an interval in seconds.", form.IntervalHintForTests.Text);
+        typed.Text = "5000";
+        Assert.Contains("between 1 and 3600", form.IntervalHintForTests.Text, StringComparison.Ordinal);
+        typed.Text = "10";
 
         form.NoInputModeForTests.Checked = true;
         Assert.Equal("Only used in key-press mode.", form.IntervalHintForTests.Text);

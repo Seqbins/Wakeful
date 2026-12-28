@@ -15,7 +15,7 @@ public sealed class CommandLineSettingsTests
 
         var form = OpenSettings(app);
 
-        Assert.Equal(59, form.IntervalBoxForTests.Value);
+        Assert.Equal(45, form.IntervalBoxForTests.Value);
         Assert.Equal("F15", form.KeyBoxForTests.Text);
         Assert.True(form.CommandLineNoteForTests.Visible);
         Assert.Contains("Shift every 1 s", form.CommandLineNoteForTests.Text, StringComparison.Ordinal);
@@ -61,7 +61,7 @@ public sealed class CommandLineSettingsTests
 
         app.ForwardArgumentsForTests("30");
         Assert.True(form.CommandLineNoteForTests.Visible);
-        Assert.Equal(59, form.IntervalBoxForTests.Value);
+        Assert.Equal(45, form.IntervalBoxForTests.Value);
     });
 
     [Fact]

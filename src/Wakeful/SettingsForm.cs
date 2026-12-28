@@ -139,7 +139,7 @@ internal sealed class SettingsForm : ThemedForm
         RefreshStartupState();
 
         _modeKey.CheckedChanged += (_, _) => OnModeChanged();
-        _interval.ValueChanged += (_, _) => UpdateIntervalHint();
+        _interval.TextChanged += (_, _) => UpdateIntervalHint(); // also while typing; ValueChanged waits for Enter
         _key.SelectedIndexChanged += OnKeySelected;
         _capture.Click += (_, _) => BeginCapture();
         _startupApps.LinkClicked += (_, _) => _startup?.OpenStartupApps();
@@ -528,11 +528,22 @@ internal sealed class SettingsForm : ThemedForm
 
     private void UpdateIntervalHint()
     {
-        _intervalHint.ForeColor = Theme.HintText;
-        var interval = (int)_interval.Value;
-        _intervalHint.Text = _modeKey.Checked
-            ? $"Waits while you use the PC. Presses after {interval} s without input, then every {interval} s."
-            : "Only used in key-press mode.";
+        if (!_modeKey.Checked)
+        {
+            _intervalHint.ForeColor = Theme.HintText;
+            _intervalHint.Text = "Only used in key-press mode.";
+        }
+        else if (SettingsValidator.TryParseInterval(_interval.Text, out var seconds, out var error)) // TryGetSeconds would use up its warning
+        {
+            // No-break spaces keep each number and its unit on one line.
+            _intervalHint.ForeColor = Theme.HintText;
+            _intervalHint.Text = $"Waits while you use the PC. Presses after {seconds}\u00A0s without input, then every {seconds}\u00A0s.";
+        }
+        else
+        {
+            _intervalHint.ForeColor = Theme.ErrorText;
+            _intervalHint.Text = error;
+        }
     }
 
     private void OnSave()

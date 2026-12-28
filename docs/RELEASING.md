@@ -6,8 +6,9 @@
 2. Try the exe from that CI run on a real Windows machine:
    - Toggle it, open Settings, capture a key and switch the mode.
    - Let a short **Activate for** run out. The *time is up* notification should show.
-   - Leave the interval at 59, set Windows to turn the screen off after 1 minute, and don't touch
-     anything for 3 minutes. The screen should stay on. Set it back afterwards.
+   - Set the interval to 45, the default, set Windows to turn the screen off after 1 minute, and
+     watch the screen for 3 minutes without touching anything. It should never go black, not even
+     for a moment. Set it back afterwards.
    - Set the interval to 5, click a window that runs as administrator, such as an admin PowerShell,
      and don't touch anything for 3 minutes. One *Key presses are blocked* notification should show
      after 2 minutes, and another one as soon as you move the mouse again.

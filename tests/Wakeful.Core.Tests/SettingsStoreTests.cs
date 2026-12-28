@@ -24,7 +24,7 @@ public sealed class SettingsStoreTests : IDisposable
         var settings = store.Load();
 
         Assert.Equal(new AppSettings(), settings);
-        Assert.Equal(59, settings.IntervalSeconds);
+        Assert.Equal(45, settings.IntervalSeconds);
         Assert.Equal("F15", settings.Key);
         Assert.Equal(KeepAwakeMode.KeyPress, settings.Mode);
         Assert.False(settings.StartWithWindows);
@@ -61,7 +61,7 @@ public sealed class SettingsStoreTests : IDisposable
         store.Save(new AppSettings { Mode = KeepAwakeMode.ExecutionState });
         var json = File.ReadAllText(FilePath);
 
-        Assert.Contains("\"intervalSeconds\": 59", json, StringComparison.Ordinal);
+        Assert.Contains("\"intervalSeconds\": 45", json, StringComparison.Ordinal);
         Assert.Contains("\"mode\": \"ExecutionState\"", json, StringComparison.Ordinal);
     }
 
