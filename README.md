@@ -64,8 +64,8 @@ to the file on the release page:
 Get-FileHash .\Wakeful.exe -Algorithm SHA256
 ```
 
-Releases from 0.4.0 on also carry a signed build attestation, which proves the exe was built by
-this repository's GitHub Actions workflow and shows from which commit. With the
+Each release also carries a signed build attestation, which proves the exe was built by this
+repository's GitHub Actions workflow and shows from which commit. With the
 [GitHub CLI](https://cli.github.com/) installed:
 
 ```powershell
@@ -163,10 +163,6 @@ anything. The settings are in `%APPDATA%\Wakeful\settings.json`:
 be read, Wakeful keeps a copy as `settings.json.bad`, starts with the defaults and shows a
 notification. If another program has the file locked, Wakeful uses the defaults for now and
 leaves the file as it is. Settings then warns you, because saving would replace your settings.
-
-Up to 0.4.3, waiting while you use the PC was an option with a second number (`onlyWhenIdle` and
-`idleSeconds`). Now it's always on and uses the interval. Wakeful ignores the two old entries and
-removes them the next time it saves.
 
 ## Command line
 
