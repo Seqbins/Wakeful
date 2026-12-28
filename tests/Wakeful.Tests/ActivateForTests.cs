@@ -116,6 +116,16 @@ public sealed class ActivateForTests
     private static ToolStripMenuItem ActiveItem(TrayApp app) =>
         app.MenuForTests.Items.OfType<ToolStripMenuItem>().First();
 
+    [Fact]
+    public void The_tooltip_says_paused_after_the_time_left() => WithApp((app, _) =>
+    {
+        // The user was at the PC within the last hour, so nothing is pressed.
+        app.ForwardArgumentsForTests("3600", "--mode", "key");
+        app.ActivateForForTests(TimeSpan.FromMinutes(30));
+
+        Assert.StartsWith("Wakeful: Active (30 min left), paused\n(presses F15 every 3600 s while you're away)", app.TooltipForTests, StringComparison.Ordinal);
+    });
+
     private static void WithApp(Action<TrayApp, FakeClock> test) => StaThread.Run(() =>
     {
         var folder = Path.Combine(Path.GetTempPath(), "wakeful-ui-tests", Guid.NewGuid().ToString("N"));

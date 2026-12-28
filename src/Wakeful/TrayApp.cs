@@ -762,12 +762,16 @@ internal sealed class TrayApp : ApplicationContext
 
     private string DescribeState()
     {
-        var state = !_service.IsActive ? "Inactive"
-            : _service.IsWaitingForUser ? "Active, paused while you use the PC"
-            : "Active";
+        var state = _service.IsActive ? "Active" : "Inactive";
         if (_service.IsActive && _countdown.IsRunning)
         {
             state += $" ({ActiveCountdown.FormatRemaining(_countdown.Remaining)})";
+        }
+
+        // After the time left, which would otherwise read as how long the pause lasts.
+        if (_service.IsWaitingForUser)
+        {
+            state += ", paused";
         }
 
         return $"{state}\n({DescribeAction(_service.Options)})";

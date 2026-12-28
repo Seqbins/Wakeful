@@ -100,7 +100,7 @@ in Windows first, so that you can untick it.
 | --- | --- |
 | **Double-click** the tray cup | Switches between Active (a full, steaming cup) and Inactive (an empty cup). |
 | **Right-click** the tray cup | Opens the menu: **Active** ☑, **Activate for** ▸, **Settings…**, **Start with Windows** ☑, **About**, **Exit**. |
-| Hover over the cup | Shows the state (including *paused while you use the PC*), the key and interval, the time left on an **Activate for** countdown, and the time left if `--exit-after` is set. |
+| Hover over the cup | Shows the state (*Active, paused* while you use the PC), the key and interval, the time left on an **Activate for** countdown, and the time left if `--exit-after` is set. |
 
 ### Which mode?
 
@@ -125,7 +125,7 @@ or **4 hours**. **Custom…** asks for hours and minutes, from 1 minute to 24 ho
 the last time you entered until Wakeful exits.
 
 - The **Active** item and the tooltip show the time left, such as *Active (42 min left)*.
-- The countdown runs in real time, including while Wakeful is *paused while you use the PC*.
+- The countdown runs in real time, including while Wakeful is *paused* because you use the PC.
 - When the time is up, Wakeful switches to **Inactive**, shows a notification such as *Your
   1 hour is up*, and stays in the tray. Double-click the cup to turn it on again.
   (`--exit-after` is different: it quits Wakeful.)
