@@ -52,8 +52,13 @@ instead, or switch the ruleset off just for that change and back on afterwards.
 Title the release `Wakeful 1.2.3`, the tag's version without the `v`, and use this template:
 
 ```markdown
+One sentence: what this release is about.
+
 ### What's new
 - **Feature name:** what it does, in one or two sentences, written for users.
+
+### Changed
+- **What is different:** what it did before, what it does now, and what to do if you relied on it.
 
 ### Fixes
 - **What was affected:** what went wrong, and how it behaves now.
@@ -62,13 +67,14 @@ Title the release `Wakeful 1.2.3`, the tag's version without the `v`, and use th
 - Changes users don't see directly, such as the .NET version, the build or security.
 
 ### Updating
-Exit Wakeful, replace `Wakeful.exe` with the new one and start it again. Your settings carry over unchanged. If you're on 0.3.0 or later, **About → Check for updates** will tell you this version is out.
+Exit Wakeful, replace `Wakeful.exe` with the new one and start it again. Your settings carry over.
 
 **Download:** [Wakeful.exe](https://github.com/Seqbins/Wakeful/releases/latest/download/Wakeful.exe)
 ```
 
 - Keep this order, and leave out a section that would be empty.
 - Always end with **Updating** and **Download**, worded exactly as above.
+- **Changed** is for something that works differently now and isn't a fix, such as a removed setting.
 - A one-time topic can have its own section after **Fixes**, like *Verified builds* in 0.4.0.
 
 ## Versions
