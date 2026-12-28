@@ -100,7 +100,7 @@ in Windows first, so that you can untick it.
 | --- | --- |
 | **Double-click** the tray cup | Switches between Active (a full, steaming cup) and Inactive (an empty cup). |
 | **Right-click** the tray cup | Opens the menu: **Active** ☑, **Activate for** ▸, **Settings…**, **Start with Windows** ☑, **About**, **Exit**. |
-| Hover over the cup | Shows the state (*Active, paused* while you use the PC), the key and interval, the time left on an **Activate for** countdown, and the time left if `--exit-after` is set. |
+| Hover over the cup | Shows the state, the key and interval, and the time left for **Activate for** or `--exit-after`. *Active, paused* means Wakeful is on, but waiting because you're using the PC. |
 
 ### Which mode?
 
@@ -223,9 +223,9 @@ present.
 - ⚠️ Windows' *User Interface Privilege Isolation* blocks input sent to an app running as
   administrator, so the press doesn't count while such an app is in front. The same applies on
   the UAC prompt and the lock screen. Before you leave, click a normal window or the taskbar. If a
-  press is blocked, Wakeful tries again every second until one gets through. It shows a
-  notification when that happens and another one when you're back, but none while you have locked
-  the PC.
+  press is blocked, Wakeful tries again every second until one gets through. Once you've been away
+  for 2 minutes, it shows a notification, and another one when you're back, but none while you have
+  locked the PC.
 - ⚠️ Some games and remote-desktop tools may react to the injected key.
 
 While you use the PC, your own input resets that timer, so a key press would add nothing. Wakeful
