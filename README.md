@@ -217,8 +217,8 @@ present.
 - ✅ Stops sleep, the display turning off, the screen saver and the lock screen, including the
   Group Policy "machine inactivity limit".
 - ✅ Stops Teams, Slack and similar apps from showing you as *Away*.
-- ⚠️ The active app receives the key. Use a key that does nothing, which is why F13–F24 are the
-  defaults: almost no keyboard has them. Shift is also harmless. Wakeful presses Scroll Lock and
+- ⚠️ The active app receives the key. Use a key that does nothing, which is why F15 is the default:
+  almost no keyboard has F13–F24. Shift is also harmless. Wakeful presses Scroll Lock and
   other lock keys twice, so their state does not change.
 - ⚠️ Windows' *User Interface Privilege Isolation* blocks input sent to an app running as
   administrator, so the press doesn't count while such an app is in front. The same applies on

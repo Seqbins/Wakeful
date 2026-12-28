@@ -80,8 +80,8 @@ Exit Wakeful, replace `Wakeful.exe` with the new one and start it again. Your se
 ## Versions
 
 Versions follow [semantic versioning](https://semver.org/): a fix bumps the patch number
-(`0.3.0` → `0.3.1`), a new feature the minor number (`0.2.0` → `0.3.0`), and a change that
-breaks the settings file or the command line the major number. The version comes only from
+(`0.3.0` → `0.3.1`), a new or changed feature the minor number (`0.2.0` → `0.3.0`), and a change
+that breaks the settings file or the command line the major number. The version comes only from
 the tag: CI builds from branches are versioned `0.0.0-ci.N`, and builds made on your own PC
 `0.0.0-dev` (set in `Directory.Build.props`, which never needs changing). Check for updates
 calls both of those test builds.
