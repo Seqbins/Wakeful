@@ -221,17 +221,15 @@ so it resets the **system idle timer**. Every app that watches that timer then s
 - ⚠️ The active app receives the key. Use a key that does nothing, which is why F15 is the default:
   almost no keyboard has F13–F24. Shift is also harmless. Wakeful presses Scroll Lock and
   other lock keys twice, so their state does not change.
-- ⚠️ Windows' *User Interface Privilege Isolation* blocks input sent to an app running as
-  administrator, and on the UAC prompt and the lock screen. The PC and screen stay on, but chat apps
-  can show you as *Away*, so click a normal window or the taskbar before you leave. Wakeful tries
-  again every second until a press gets through. Once you've been away for 2 minutes, it shows a
-  notification, and another one when you're back, but none while you have locked the PC.
+- ⚠️ Windows blocks key presses while an app running as administrator is in front, and on the UAC
+  prompt and the lock screen. The PC and screen stay on, but chat apps can show you as *Away*, so
+  click a normal window or the taskbar before you leave. Wakeful keeps trying and shows a
+  notification, but not while the PC is locked.
 - ⚠️ Some games, web apps and remote-desktop tools may react to the injected key.
 
-While you use the PC, your own input resets that timer, so a key press would add nothing. Wakeful
-therefore waits: it reads the time of the last input from [`GetLastInputInfo`][lastinput] and presses
-only when *N* seconds have passed since then. Its own presses count as input too, so the next one
-comes *N* seconds later, or not at all when you're back. No keyboard hook is installed.
+While you use the PC, Wakeful waits: it asks Windows for the time of the last input
+([`GetLastInputInfo`][lastinput]). Its own presses count as input too, so the next one comes *N*
+seconds later, or not at all when you're back. No keyboard hook is installed.
 
 ### 2. Tell Windows to stay awake (no input)
 
