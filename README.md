@@ -112,7 +112,7 @@ nothing. You choose the mode in Settings.
 
 | | Simulate a key press | Tell Windows to stay awake |
 | --- | :---: | :---: |
-| Keeps the PC and screen on, without screen saver or auto-lock | ✅ | ✅ |
+| Prevents sleep and keeps the screen on, without screen saver or auto-lock | ✅ | ✅ |
 | Keeps chat status *Available* | ✅ | ❌ |
 | Sends no input to other apps | ❌ | ✅ |
 
@@ -140,7 +140,7 @@ the last time you entered until Wakeful exits.
 | --- | --- | --- |
 | Mode | Simulate a key press | Or **Tell Windows to stay awake**, which sends no input. See [How it works](#how-it-works). |
 | Key to press | `F15` | F13–F24, Shift, Scroll Lock, or **Press a key to capture…** / **Capture…** to choose any other key. Wakeful warns you if the key might type into the app you are using, and refuses the Windows and Sleep keys, media and volume keys, and mouse buttons. |
-| Interval (seconds) | `45` | From 1 to 3600. Key-press mode only. Wakeful waits while you use the mouse or keyboard. It presses the key once there has been no input for this long, and then again each time it has passed. Stay below the time after which your chat app shows you as away. The PC and screen stay on with any interval. Not every controller counts as input, see [Before you use it](#before-you-use-it). |
+| Interval (seconds) | `45` | From 1 to 3600. Key-press mode only. Wakeful presses the key after this long without mouse or keyboard input, and again each time it has passed. Stay below the time after which your chat app shows you as away. The PC and screen stay on with any interval. |
 | Start with Windows | Off | Adds `Wakeful` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If you turn Wakeful off under **Startup apps** in Task Manager, the menu and Settings show *off in Task Manager*, and clicking the menu item opens Windows' Startup apps page. Wakeful never changes that switch itself. |
 | Start inactive | Off | Wakeful starts with the empty cup, so you turn it on when you need it. |
 
@@ -214,7 +214,7 @@ Once there has been no input for *N* seconds, Wakeful calls [`SendInput`][sendin
 key-down and a key-up event for the chosen key. Windows treats this injected input like real typing,
 so it resets the **system idle timer**. Every app that watches that timer then sees you as present.
 
-- ✅ Stops Teams, Slack and similar apps from showing you as *Away*.
+- ✅ Stops Discord, Teams, Slack and similar apps from showing you as *Away*.
 - ✅ Makes the same request as the [other mode](#2-tell-windows-to-stay-awake-no-input), so the PC and
   screen stay on with any interval, and even when a key press is blocked.
 - ⚠️ The active app receives the key. Use a key that does nothing, which is why F15 is the default:
@@ -225,7 +225,7 @@ so it resets the **system idle timer**. Every app that watches that timer then s
   can show you as *Away*, so click a normal window or the taskbar before you leave. Wakeful tries
   again every second until a press gets through. Once you've been away for 2 minutes, it shows a
   notification, and another one when you're back, but none while you have locked the PC.
-- ⚠️ Some games and remote-desktop tools may react to the injected key.
+- ⚠️ Some games, web apps and remote-desktop tools may react to the injected key.
 
 While you use the PC, your own input resets that timer, so a key press would add nothing. Wakeful
 therefore waits: it reads the time of the last input from [`GetLastInputInfo`][lastinput] and presses
