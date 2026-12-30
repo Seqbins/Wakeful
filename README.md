@@ -131,8 +131,7 @@ the last time you entered until Wakeful exits.
   (`--exit-after` is different: it quits Wakeful.)
 - Choosing another time restarts the countdown. Turning Wakeful on or off yourself (double-click,
   **Active**, or `--startoff`) ends it, and turning it on again has no timer.
-- Nothing about **Activate for** is saved to `settings.json`. It's a one-off, so the countdown
-  and the last custom time are forgotten when Wakeful exits.
+- Nothing about it is saved: when Wakeful exits, the countdown is gone too.
 
 ### Settings
 
@@ -144,8 +143,7 @@ the last time you entered until Wakeful exits.
 | Start with Windows | Off | Adds `Wakeful` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If you turn Wakeful off under **Startup apps** in Task Manager, the menu and Settings show *off in Task Manager*, and clicking the menu item opens Windows' Startup apps page. Wakeful never changes that switch itself. |
 | Start inactive | Off | Wakeful starts with the empty cup, so you turn it on when you need it. |
 
-Saving the settings applies them straight away. Wakeful checks your input first: it rejects
-an empty or out-of-range number and any key it does not know or will not press. **Cancel**,
+Saving applies the settings straight away, unless a number or key isn't allowed. **Cancel**,
 <kbd>Esc</kbd> and the window's close button discard your changes, and ask first if you changed
 anything. The settings are in `%APPDATA%\Wakeful\settings.json`:
 
@@ -217,7 +215,7 @@ so it resets the **system idle timer**. Every app that watches that timer then s
 - ✅ Stops Discord, Teams, Slack and similar apps from showing you as *Away*, and Discord from moving
   you to an AFK channel or disconnecting you for inactivity.
 - ✅ Makes the same request as the [other mode](#2-tell-windows-to-stay-awake-no-input), so the PC and
-  screen stay on with any interval, and even when a key press is blocked.
+  screen stay on with any interval.
 - ⚠️ The active app receives the key. Use a key that does nothing, which is why F15 is the default:
   almost no keyboard has F13–F24. Shift is also harmless. Wakeful presses Scroll Lock and
   other lock keys twice, so their state does not change.
