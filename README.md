@@ -23,10 +23,9 @@
 ## What it is
 
 Wakeful is a small, open-source tray utility for 64-bit Windows 10 and 11. While it is **active**,
-it tells Windows that someone is at the keyboard. The screen does not turn off, the PC does not
-sleep, the screen saver and lock screen do not start, and chat apps do not mark you as *Away*.
-It is useful during long downloads, presentations and builds, or while you read without
-touching the keyboard.
+the screen does not turn off, the PC does not sleep, and the screen saver and lock screen do not
+start. In the default mode, chat apps do not mark you as *Away* either. It is useful during long
+downloads, presentations and builds, or while you read without touching the keyboard.
 
 It was inspired by [Caffeine](https://www.zhornsoftware.co.uk/caffeine/) from Zhorn Software.
 Wakeful is a separate project written from scratch, with the help of an AI coding assistant
@@ -39,7 +38,7 @@ Caffeine.
 - **Presses a harmless key.** **F15** after every **45 s** without input by default. You choose the key and the interval, and keys with side effects are refused.
 - **Only when you're away.** It waits while you use the mouse or keyboard, so nothing reaches your game or app.
 - **Activate for a set time.** From 1 minute to 24 hours. Then it turns itself off and tells you.
-- **Tell Windows to stay awake.** The other mode: it keeps the PC on without pressing anything.
+- **Tell Windows to stay awake.** The other mode: it keeps the PC and screen on without pressing anything.
 - **Light and dark.** The cup and Wakeful's windows follow your Windows theme (dark windows need Windows 11).
 - **Start with Windows.** One click in the tray menu, no admin rights needed.
 - **Command line** for scripts and shortcuts.
