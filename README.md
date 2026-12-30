@@ -214,7 +214,8 @@ Once there has been no input for *N* seconds, Wakeful calls [`SendInput`][sendin
 key-down and a key-up event for the chosen key. Windows treats this injected input like real typing,
 so it resets the **system idle timer**. Every app that watches that timer then sees you as present.
 
-- ✅ Stops Discord, Teams, Slack and similar apps from showing you as *Away*.
+- ✅ Stops Discord, Teams, Slack and similar apps from showing you as *Away*, and Discord from moving
+  you to an AFK channel or disconnecting you for inactivity.
 - ✅ Makes the same request as the [other mode](#2-tell-windows-to-stay-awake-no-input), so the PC and
   screen stay on with any interval, and even when a key press is blocked.
 - ⚠️ The active app receives the key. Use a key that does nothing, which is why F15 is the default:
