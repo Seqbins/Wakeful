@@ -12,8 +12,8 @@ namespace Wakeful.Core;
 public sealed record KeepAwakeOptions(TimeSpan Interval, VirtualKey Key, KeepAwakeMode Mode)
 {
     /// <summary>
-    /// How often execution-state mode renews its request. Windows keeps the request until it is
-    /// taken back, so this is only a safety net and nothing the user needs to choose.
+    /// How often the request to stay awake is renewed, in both modes. Windows keeps the request until
+    /// it is taken back, so this is only a safety net and nothing the user needs to choose.
     /// </summary>
     public static TimeSpan ExecutionStateRenewal { get; } = TimeSpan.FromSeconds(59);
 
@@ -29,16 +29,19 @@ public sealed record KeepAwakeOptions(TimeSpan Interval, VirtualKey Key, KeepAwa
     }
 }
 
-/// <summary>Raised when a keep-awake pulse fails, e.g. because Windows blocked the input.</summary>
-public sealed class KeepAwakeErrorEventArgs(Exception error) : EventArgs
+/// <summary>Raised when the request to stay awake or a key press fails.</summary>
+public sealed class KeepAwakeErrorEventArgs(Exception error, bool onlyKeyPress) : EventArgs
 {
     public Exception Error { get; } = error;
+
+    /// <summary>True when only the key press failed: the request still keeps the PC awake.</summary>
+    public bool OnlyKeyPress { get; } = onlyKeyPress;
 }
 
 /// <summary>
-/// Runs the keep-awake loop. While active, it either simulates a key press whenever Windows has had
-/// no input for <see cref="KeepAwakeOptions.Interval"/>, or holds <c>SetThreadExecutionState</c>,
-/// depending on the mode.
+/// Runs the keep-awake loop. While active, it holds <c>SetThreadExecutionState</c>, which keeps the PC
+/// and the screen on. In key-press mode it also simulates a key press whenever Windows has had no
+/// input for <see cref="KeepAwakeOptions.Interval"/>, for apps that watch the last input.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -64,6 +67,7 @@ public sealed class KeepAwakeService : IDisposable
     private Timer? _timer;
     private int _generation;
     private bool _holdingExecutionState;
+    private uint? _requestedAt;       // GetTickCount of the last request in key-press mode; null: due now
     private bool _disposed;
 
     // Key-press bookkeeping, all on the GetTickCount clock (ms, wraps every 49.7 days).
@@ -235,6 +239,7 @@ public sealed class KeepAwakeService : IDisposable
     internal void Pulse(int generation)
     {
         Exception? failure = null;
+        Exception? keyFailure = null;
         var waitingChanged = false;
         var reportBlocked = false;
         var reportBack = false;
@@ -246,27 +251,38 @@ public sealed class KeepAwakeService : IDisposable
                 return;
             }
 
-            try
+#pragma warning disable CA1031 // A failed pulse must never crash the tray app.
+            if (Options.Mode == KeepAwakeMode.KeyPress)
             {
-                if (Options.Mode == KeepAwakeMode.KeyPress)
+                try
                 {
                     // Set first, so that the loop goes on even if this check fails.
                     ScheduleCheck(CheckPeriod);
                     waitingChanged = CheckInput(out reportBlocked, out reportBack);
                 }
+                catch (Exception ex)
+                {
+                    keyFailure = ex;
+                }
+            }
+
+            try
+            {
+                if (Options.Mode == KeepAwakeMode.KeyPress)
+                {
+                    RenewRequestWhenDue();
+                }
                 else
                 {
-                    _native.SetKeepAwake(true);
-                    _holdingExecutionState = true;
+                    Request();
                     RecordPulse();
                 }
             }
-#pragma warning disable CA1031 // A failed pulse must never crash the tray app.
             catch (Exception ex)
-#pragma warning restore CA1031
             {
                 failure = ex;
             }
+#pragma warning restore CA1031
         }
 
         if (waitingChanged)
@@ -284,10 +300,33 @@ public sealed class KeepAwakeService : IDisposable
             KeyPressBlocked?.Invoke(this, EventArgs.Empty);
         }
 
-        if (failure is not null)
+        if ((failure ?? keyFailure) is { } error)
         {
-            PulseFailed?.Invoke(this, new KeepAwakeErrorEventArgs(failure));
+            PulseFailed?.Invoke(this, new KeepAwakeErrorEventArgs(error, onlyKeyPress: failure is null));
         }
+    }
+
+    /// <summary>Asks Windows to keep the PC and the screen on. Asking again replaces the last request.</summary>
+    private void Request()
+    {
+        _native.SetKeepAwake(true);
+        _holdingExecutionState = true;
+    }
+
+    /// <summary>
+    /// Key-press mode checks the input about every second, whatever the interval is, and renews the
+    /// request on the way. After a failure it tries again at the next renewal.
+    /// </summary>
+    private void RenewRequestWhenDue()
+    {
+        var now = _native.GetTickCount();
+        if (_requestedAt is uint requested && Elapsed(requested, now) < KeepAwakeOptions.ExecutionStateRenewal)
+        {
+            return;
+        }
+
+        _requestedAt = now;
+        Request();
     }
 
     /// <summary>
@@ -472,11 +511,17 @@ public sealed class KeepAwakeService : IDisposable
 
     private void StartCore()
     {
-        if (Options.Mode == KeepAwakeMode.ExecutionState)
+        // Takes effect at once; the timer only renews it.
+        try
         {
-            // Takes effect at once; the timer only re-asserts it. If it throws, nothing has changed.
-            _native.SetKeepAwake(true);
-            _holdingExecutionState = true;
+            _requestedAt = _native.GetTickCount();
+            Request();
+        }
+        catch (Win32Exception) when (Options.Mode == KeepAwakeMode.KeyPress)
+        {
+            // The key presses can still do the job. The first check asks again and reports a failure.
+            // In execution-state mode there is nothing else, so there it throws and nothing has changed.
+            _requestedAt = null;
         }
 
         _lastOwnPress = null;

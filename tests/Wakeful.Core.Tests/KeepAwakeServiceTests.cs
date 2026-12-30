@@ -12,6 +12,11 @@ public sealed class KeepAwakeServiceTests
 
         public bool FailKeyPress { get; set; }
 
+        public bool FailRequest { get; set; }
+
+        /// <summary>Whether Windows keeps the PC awake for Wakeful right now.</summary>
+        public bool Requested { get; private set; }
+
         /// <summary>An app running as administrator is in front: Windows drops the press without a word.</summary>
         public bool Blocked { get; set; }
 
@@ -118,6 +123,13 @@ public sealed class KeepAwakeServiceTests
             {
                 Calls.Add(keepAwake ? "stes:on" : "stes:off");
             }
+
+            if (keepAwake && FailRequest)
+            {
+                throw new System.ComponentModel.Win32Exception(5);
+            }
+
+            Requested = keepAwake;
         }
 
         public int Count(string call)
@@ -135,17 +147,125 @@ public sealed class KeepAwakeServiceTests
         new(interval ?? Long, KeyCatalog.Default, mode);
 
     [Fact]
-    public void Key_mode_presses_the_key_and_never_touches_execution_state()
+    public void Key_mode_presses_the_key_and_holds_the_request()
     {
         var native = new FakeNative();
         using var service = Manual(native, KeyOptions(30));
 
         service.Start();
-        RunSeconds(service, native, 61);
+        Assert.Equal(["stes:on"], native.Calls); // at once, not only with the first press
+        RunSeconds(service, native, 58);
         service.Stop();
 
-        Assert.Equal(["key:F15", "key:F15"], native.Calls);
-        Assert.Equal(2, service.PulseCount);
+        Assert.Equal(["stes:on", "key:F15", "stes:off"], native.Calls);
+        Assert.Equal(1, service.PulseCount);
+    }
+
+    /// <summary>The PC and the screen stay on whatever the interval is, and whether or not a press gets through.</summary>
+    [Theory]
+    [InlineData(1, false, false)]
+    [InlineData(45, false, false)]
+    [InlineData(1740, false, false)]
+    [InlineData(3600, false, false)]
+    [InlineData(45, true, false)]
+    [InlineData(1740, false, true)]
+    public void Key_mode_renews_the_request_every_59_seconds(int interval, bool blocked, bool userIsActive)
+    {
+        var native = new FakeNative { Blocked = blocked };
+        using var service = Manual(native, KeyOptions(interval));
+        service.Start();
+
+        RunSeconds(service, native, 600, _ =>
+        {
+            Assert.True(native.Requested);
+            if (userIsActive)
+            {
+                native.UserInput();
+            }
+        });
+
+        Assert.InRange(native.Count("stes:on"), 10, 11); // at the start, then every 59 to 60 s
+        Assert.Equal(0, native.Count("stes:off"));
+    }
+
+    /// <summary>Otherwise the PC would stay awake although Wakeful is off.</summary>
+    [Theory]
+    [InlineData(KeepAwakeMode.KeyPress, "stop")]
+    [InlineData(KeepAwakeMode.KeyPress, "toggle")]
+    [InlineData(KeepAwakeMode.KeyPress, "dispose")]
+    [InlineData(KeepAwakeMode.ExecutionState, "stop")]
+    [InlineData(KeepAwakeMode.ExecutionState, "toggle")]
+    [InlineData(KeepAwakeMode.ExecutionState, "dispose")]
+    public void The_request_is_gone_when_Wakeful_is_off(KeepAwakeMode mode, string how)
+    {
+        var native = new FakeNative();
+        using var service = Manual(native, new KeepAwakeOptions(TimeSpan.FromSeconds(30), KeyCatalog.Default, mode));
+        service.Start();
+        native.Now += 130_000;
+        service.Pulse(service.CurrentGeneration);
+        Assert.True(native.Requested);
+        var generation = service.CurrentGeneration;
+
+        switch (how)
+        {
+            case "stop": service.Stop(); break;
+            case "toggle": service.Toggle(); break;
+            default: service.Dispose(); break;
+        }
+
+        Assert.False(native.Requested);
+        native.Now += 120_000;
+        service.Pulse(generation); // a check that was already on its way
+        Assert.False(native.Requested);
+        Assert.Equal(1, native.Count("stes:off"));
+    }
+
+    [Theory]
+    [InlineData(KeepAwakeMode.KeyPress, KeepAwakeMode.ExecutionState)]
+    [InlineData(KeepAwakeMode.ExecutionState, KeepAwakeMode.KeyPress)]
+    [InlineData(KeepAwakeMode.KeyPress, KeepAwakeMode.KeyPress)]
+    public void The_request_survives_new_settings_and_ends_after_them(KeepAwakeMode from, KeepAwakeMode to)
+    {
+        var native = new FakeNative();
+        using var service = Manual(native, new KeepAwakeOptions(TimeSpan.FromSeconds(30), KeyCatalog.Default, from));
+        service.Start();
+
+        service.Configure(new KeepAwakeOptions(TimeSpan.FromSeconds(40), KeyCatalog.Default, to));
+        Assert.True(native.Requested);
+
+        service.Stop();
+        Assert.False(native.Requested);
+    }
+
+    [Fact]
+    public void Key_mode_still_presses_when_Windows_refuses_the_request()
+    {
+        var native = new FakeNative { FailRequest = true };
+        using var service = Manual(native, KeyOptions(30));
+        var failures = new List<bool>();
+        service.PulseFailed += (_, e) => failures.Add(e.OnlyKeyPress);
+
+        service.Start();
+        RunSeconds(service, native, 50);
+        Assert.True(service.IsActive);
+        Assert.Equal(1, service.PulseCount);
+        Assert.Equal([false], failures); // told once, and not every second
+
+        native.FailRequest = false;
+        RunSeconds(service, native, 15);
+        Assert.True(native.Requested);
+        Assert.Equal([false], failures);
+    }
+
+    [Fact]
+    public void Execution_state_mode_does_not_start_when_Windows_refuses_the_request()
+    {
+        var native = new FakeNative { FailRequest = true };
+        using var service = Manual(native, Options(KeepAwakeMode.ExecutionState));
+
+        Assert.Throws<System.ComponentModel.Win32Exception>(service.Start);
+
+        Assert.False(service.IsActive);
     }
 
     [Fact]
@@ -187,7 +307,7 @@ public sealed class KeepAwakeServiceTests
         RunSeconds(service, native, 30);
 
         Assert.True(service.IsActive);
-        Assert.Equal(["stes:on", "stes:off", "key:F15"], native.Calls);
+        Assert.Equal(["stes:on", "stes:off", "stes:on", "key:F15"], native.Calls);
     }
 
     [Fact]
@@ -215,7 +335,7 @@ public sealed class KeepAwakeServiceTests
         service.Start();
         service.Pulse(oldGeneration);
 
-        Assert.Empty(native.Calls);
+        Assert.Equal(["stes:on", "stes:off", "stes:on"], native.Calls); // only what starting and stopping do
     }
 
     [Fact]
@@ -224,13 +344,18 @@ public sealed class KeepAwakeServiceTests
         var native = new FakeNative { FailKeyPress = true };
         using var service = Manual(native, KeyOptions(30));
         Exception? reported = null;
-        service.PulseFailed += (_, e) => reported = e.Error;
+        service.PulseFailed += (_, e) =>
+        {
+            Assert.True(e.OnlyKeyPress);
+            reported = e.Error;
+        };
 
         service.Start();
         RunSeconds(service, native, 30);
 
         Assert.IsType<InvalidOperationException>(reported);
         Assert.True(service.IsActive);
+        Assert.True(native.Requested); // the PC stays on without the key press
         Assert.Equal(0, service.PulseCount);
 
         native.FailKeyPress = false;

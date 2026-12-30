@@ -24,6 +24,24 @@ public sealed class BlockedAndLockedTests
 
         app.UserBackAfterBlockForTests();
         Assert.Equal("Key presses were blocked while you were away", app.LastBalloonForTests?.Title);
+        Assert.Equal(
+            "An app running as administrator was in front. Next time, click another window or the taskbar before you leave.",
+            app.LastBalloonForTests?.Text);
+        app.ExitThread();
+    }));
+
+    [Theory]
+    [InlineData(true, "The key press failed", "The PC and screen still stay on. Wakeful will try again.")]
+    [InlineData(false, "Wakeful could not keep the PC awake", "Windows didn't accept the request to stay awake. Wakeful will try again.")]
+    public void A_failure_says_whether_the_PC_still_stays_on(bool onlyKeyPress, string title, string text) => WithFolder(path => StaThread.Run(() =>
+    {
+        var store = new SettingsStore(path);
+        store.Save(new AppSettings { StartInactive = true });
+        using var app = new TrayApp(store, store.Load(), new CommandLineOptions(), instance: null, startup: new FakeStartupEntry());
+
+        app.PulseFailedForTests(new KeepAwakeErrorEventArgs(new System.ComponentModel.Win32Exception(5), onlyKeyPress));
+
+        Assert.Equal((title, text), app.LastBalloonForTests);
         app.ExitThread();
     }));
 

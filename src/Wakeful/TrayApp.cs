@@ -138,6 +138,8 @@ internal sealed class TrayApp : ApplicationContext
 
     internal bool IsActiveForTests => _service.IsActive;
 
+    internal void PulseFailedForTests(KeepAwakeErrorEventArgs e) => OnPulseFailed(this, e);
+
     internal void KeyPressBlockedForTests() => OnKeyPressBlocked();
 
     internal void UserBackAfterBlockForTests() => OnUserBackAfterBlock();
@@ -587,7 +589,14 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         _lastFailureNoticeUtc = DateTime.UtcNow;
-        ShowBalloon("Wakeful could not keep the PC awake", DescribeFailure(e.Error), ToolTipIcon.Warning);
+        if (e.OnlyKeyPress)
+        {
+            ShowBalloon("The key press failed", "The PC and screen still stay on. Wakeful will try again.", ToolTipIcon.Warning);
+        }
+        else
+        {
+            ShowBalloon("Wakeful could not keep the PC awake", DescribeFailure(e.Error), ToolTipIcon.Warning);
+        }
     }
 
     internal static string DescribeFailure(Exception error) => error is Win32Exception
@@ -631,7 +640,7 @@ internal sealed class TrayApp : ApplicationContext
 
         ShowBalloon(
             "Key presses were blocked while you were away",
-            "An app running as administrator was in front, so your PC or chat apps may have treated you as away.",
+            "An app running as administrator was in front. Next time, click another window or the taskbar before you leave.",
             ToolTipIcon.Warning);
     }
 

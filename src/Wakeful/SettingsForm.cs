@@ -502,7 +502,7 @@ internal sealed class SettingsForm : ThemedForm
         if (!_modeKey.Checked)
         {
             _keyHint.ForeColor = Theme.HintText;
-            _keyHint.Text = "No key is pressed in this mode. Windows will not sleep or turn the display off, but apps may still show you as away, and a screen saver or lock policy may still start.";
+            _keyHint.Text = "No key is pressed in this mode. It only keeps the PC and screen on.";
             return;
         }
 

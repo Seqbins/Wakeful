@@ -6,10 +6,13 @@ namespace Wakeful.Core;
 [JsonConverter(typeof(JsonStringEnumConverter<KeepAwakeMode>))]
 public enum KeepAwakeMode
 {
-    /// <summary>Inject a harmless key press with <c>SendInput</c> after every interval without input.</summary>
+    /// <summary>
+    /// Inject a harmless key press with <c>SendInput</c> after every interval without input, and ask
+    /// Windows to stay awake as well.
+    /// </summary>
     KeyPress,
 
-    /// <summary>Ask Windows to stay awake with <c>SetThreadExecutionState</c>; no input is simulated.</summary>
+    /// <summary>Only ask Windows to stay awake with <c>SetThreadExecutionState</c>; no input is simulated.</summary>
     ExecutionState,
 }
 
@@ -17,9 +20,8 @@ public enum KeepAwakeMode
 public sealed class AppSettings
 {
     /// <summary>
-    /// Beats Windows' shortest timeouts, which are one minute. It can't be just under a minute: Windows
-    /// already blacks the screen about 5 seconds before it turns it off, without telling programs, and
-    /// may dim laptop screens 10 seconds before.
+    /// Well below the few minutes after which chat apps show the user as away. The PC and the screen
+    /// don't depend on it: the request to stay awake keeps them on.
     /// </summary>
     public const int DefaultIntervalSeconds = 45;
 

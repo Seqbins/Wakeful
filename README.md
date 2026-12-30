@@ -91,7 +91,10 @@ in Windows first, so that you can untick it.
   you're not sure, exit Wakeful while you play.
 - **Controllers:** Windows notices Xbox-type controllers, but usually not others, such as a
   DualSense or VR controllers. Wakeful then thinks you're away and may press keys while you play.
-- **Your PC stays unlocked.** Press <kbd>Win</kbd>+<kbd>L</kbd> when others can get to it.
+- **Google Sheets:** F13–F24 empty the selected cell. Press <kbd>Esc</kbd> first when you're back to
+  get the text back, or choose **Shift** in Settings.
+- **Your PC stays unlocked.** Press <kbd>Win</kbd>+<kbd>L</kbd> when others can get to it. The PC and
+  screen stay on there too.
 - **Laptops on battery:** they don't go to sleep while Wakeful is on, so the battery can run empty.
 
 ## Usage
@@ -109,12 +112,9 @@ nothing. You choose the mode in Settings.
 
 | | Simulate a key press | Tell Windows to stay awake |
 | --- | :---: | :---: |
-| Prevents sleep | ✅ | ✅ |
-| Keeps the display on | ✅ | ✅ |
-| Prevents the screen saver or auto-lock | ✅ | ❌ |
+| Keeps the PC and screen on, without screen saver or auto-lock | ✅ | ✅ |
 | Keeps chat status *Available* | ✅ | ❌ |
 | Sends no input to other apps | ❌ | ✅ |
-| Works while an app running as administrator is in front | ❌ | ✅ |
 
 [How it works](#how-it-works) explains both modes in detail.
 
@@ -140,7 +140,7 @@ the last time you entered until Wakeful exits.
 | --- | --- | --- |
 | Mode | Simulate a key press | Or **Tell Windows to stay awake**, which sends no input. See [How it works](#how-it-works). |
 | Key to press | `F15` | F13–F24, Shift, Scroll Lock, or **Press a key to capture…** / **Capture…** to choose any other key. Wakeful warns you if the key might type into the app you are using, and refuses the Windows and Sleep keys, media and volume keys, and mouse buttons. |
-| Interval (seconds) | `45` | From 1 to 3600. Key-press mode only. Wakeful waits while you use the mouse or keyboard. It presses the key once there has been no input for this long, and then again each time it has passed. Stay at least 10 seconds below the timeout you want to beat, because Windows makes the screen black a few seconds before its time is up. The shortest timeout is 1 minute, so the default beats them all. Not every controller counts as input, see [Before you use it](#before-you-use-it). |
+| Interval (seconds) | `45` | From 1 to 3600. Key-press mode only. Wakeful waits while you use the mouse or keyboard. It presses the key once there has been no input for this long, and then again each time it has passed. Stay below the time after which your chat app shows you as away. The PC and screen stay on with any interval. Not every controller counts as input, see [Before you use it](#before-you-use-it). |
 | Start with Windows | Off | Adds `Wakeful` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If you turn Wakeful off under **Startup apps** in Task Manager, the menu and Settings show *off in Task Manager*, and clicking the menu item opens Windows' Startup apps page. Wakeful never changes that switch itself. |
 | Start inactive | Off | Wakeful starts with the empty cup, so you turn it on when you need it. |
 
@@ -205,27 +205,26 @@ that it is running.
 
 ## How it works
 
-Wakeful has two ways to keep the PC awake.
+Both modes ask Windows to keep the PC and screen on. The default mode also presses a key, because
+chat apps only look at when you last used the mouse or keyboard.
 
 ### 1. Simulate a key press (the default)
 
 Once there has been no input for *N* seconds, Wakeful calls [`SendInput`][sendinput] with a
 key-down and a key-up event for the chosen key. Windows treats this injected input like real typing,
-so it resets the **system idle timer**. Every feature that watches that timer then sees you as
-present.
+so it resets the **system idle timer**. Every app that watches that timer then sees you as present.
 
-- ✅ Stops sleep, the display turning off, the screen saver and the lock screen, including the
-  Group Policy "machine inactivity limit".
 - ✅ Stops Teams, Slack and similar apps from showing you as *Away*.
+- ✅ Makes the same request as the [other mode](#2-tell-windows-to-stay-awake-no-input), so the PC and
+  screen stay on with any interval, and even when a key press is blocked.
 - ⚠️ The active app receives the key. Use a key that does nothing, which is why F15 is the default:
   almost no keyboard has F13–F24. Shift is also harmless. Wakeful presses Scroll Lock and
   other lock keys twice, so their state does not change.
 - ⚠️ Windows' *User Interface Privilege Isolation* blocks input sent to an app running as
-  administrator, so the press doesn't count while such an app is in front. The same applies on
-  the UAC prompt and the lock screen. Before you leave, click a normal window or the taskbar. If a
-  press is blocked, Wakeful tries again every second until one gets through. Once you've been away
-  for 2 minutes, it shows a notification, and another one when you're back, but none while you have
-  locked the PC.
+  administrator, and on the UAC prompt and the lock screen. The PC and screen stay on, but chat apps
+  can show you as *Away*, so click a normal window or the taskbar before you leave. Wakeful tries
+  again every second until a press gets through. Once you've been away for 2 minutes, it shows a
+  notification, and another one when you're back, but none while you have locked the PC.
 - ⚠️ Some games and remote-desktop tools may react to the injected key.
 
 While you use the PC, your own input resets that timer, so a key press would add nothing. Wakeful
@@ -241,9 +240,9 @@ as a safety net, and clears it with `ES_CONTINUOUS` when it is turned off or exi
 official way for an app to say "don't sleep right now", and it is what video players use.
 
 - ✅ No input is simulated, so nothing can reach the active app.
-- ✅ Stops system sleep and the display turning off. The request appears in `powercfg /requests`.
-- ⚠️ It doesn't reset the idle timer. The screen saver can still start, the "lock after
-  inactivity" policy still applies, and chat apps can still mark you as *Away*.
+- ✅ Stops sleep, the display turning off, the screen saver and Windows' inactivity lock, including the
+  Group Policy "machine inactivity limit". The request appears in `powercfg /requests`.
+- ⚠️ It doesn't reset the idle timer, so chat apps can still show you as *Away*.
 
 [sendinput]: https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput
 [lastinput]: https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getlastinputinfo

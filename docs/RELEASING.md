@@ -6,12 +6,16 @@
 2. Try the exe from that CI run on a real Windows machine:
    - Toggle it, open Settings, capture a key and switch the mode.
    - Let a short **Activate for** run out. The *time is up* notification should show.
-   - Set the interval to 45, the default, set Windows to turn the screen off after 1 minute, and
-     watch the screen for 3 minutes without touching anything. It should never go black, not even
-     for a moment. Set it back afterwards.
-   - Set the interval to 5, click a window that runs as administrator, such as an admin PowerShell,
-     and don't touch anything for 3 minutes. One *Key presses are blocked* notification should show
-     after 2 minutes, and another one as soon as you move the mouse again.
+   - In both modes, run `powercfg /requests` in an admin PowerShell. `Wakeful.exe` should be listed
+     under *DISPLAY* and *SYSTEM*, and be gone after you turn Wakeful off and after you exit it.
+   - Set the interval to 3600, set Windows to turn the screen off after 1 minute, and watch the screen
+     for 3 minutes without touching anything. It should never go black, not even for a moment. Turn
+     Wakeful off, and the screen should turn off after a minute. Set it back afterwards.
+   - Set the interval to 5, click a normal window and don't touch anything for 3 minutes. No
+     notification should show, because the key presses count.
+   - Click a window that runs as administrator, such as an admin PowerShell, and wait 3 minutes again.
+     One *Key presses are blocked* notification should show after 2 minutes, and another one as soon
+     as you move the mouse again.
    - Turn **Start with Windows** on, then turn Wakeful off under **Startup apps** in Task Manager.
      The menu and Settings should show *off in Task Manager*. Turn it back on afterwards.
    - Switch Windows between light and dark while Settings is open. The whole window should change,

@@ -5,6 +5,7 @@ Wakeful has two projects. `Wakeful.Core` holds everything that can be tested wit
 
 ```text
 Wakeful  (WinForms, net10.0-windows)
+  Program ──▶ HelpForm (--help, or options that don't parse)
   Program ──▶ SingleInstance ──▶ TrayApp ◀──▶ SettingsForm / AboutForm / CustomDurationForm
                   ▲                 │
   second launch ──┘ named pipe      │ uses
@@ -24,7 +25,7 @@ Wakeful.Core  (net10.0, no UI, unit tested)
 | `KeyCatalog` | Maps names to virtual-key codes (`F15` ↔ `0x7E`), lists the safe keys, and refuses keys with side effects (Win, Sleep, media and volume keys, mouse buttons). |
 | `SettingsStore` | Reads and writes JSON at `%APPDATA%\Wakeful\settings.json`. It writes atomically through a temporary file and survives a corrupt file. A file that is locked by another program is tried for a moment and then left alone: `TrayApp` doesn't save the defaults over it on its own. |
 | `CommandLineParser` | Turns `args` into `CommandLineOptions`, which are session-only overrides, and holds the texts of the help window. |
-| `KeepAwakeService` | Owns the timer. In key mode it presses when Windows' last-input time is one interval old. The user and its own presses both move that time, so it never presses while the user is at the PC, and one rule covers the first press and the next ones. The timer is set for the exact moment the interval is up, and for a second at most, to notice the user coming back. The default of 45 s leaves room below a one-minute timeout, because Windows blacks the screen about 5 s before it turns it off, and its display state still says *on* then. It tells its own presses apart from the user's input, but only for the *paused* state and the notices about blocked presses. A press that counted moves Windows' last-input time. When it hasn't moved a second later, Windows dropped the press (an app running as administrator is in front), so the service tries again every second and raises `KeyPressBlocked` once each time the user is away (for 2 minutes or more), and `UserBackAfterBlock` when they return more than 30 s later. In STES mode it sets the execution state on start, renews it every 59 s, whatever the interval is, and clears it on stop or dispose. |
+| `KeepAwakeService` | Keeps the PC awake: holds the request to Windows in both modes, and in key-press mode decides when to press the key. See [Keeping awake](#keeping-awake). |
 | `ActiveCountdown` | The "Activate for" countdown, its presets, and parsing and display of durations. It counts on `Environment.TickCount64`, which keeps running while the PC sleeps and ignores changes to the clock. Tests pass a fake clock. |
 | `UpdateChecker` | Wakeful's only network code. On a click in About it opens a connection of its own, sends one `GET` to GitHub's latest-release API (10 s timeout) with cookies turned off, and closes the connection when the check ends. It compares the tag with this build using `ReleaseVersion` and returns up to date, update available, test build (`0.0.0-ci.N` from CI, `0.0.0-dev` from a local build) or a reason it failed. It only ever links to this repository's release pages. Tests replace the HTTP handler with a fake. |
 | `ReleaseVersion` | Parses versions such as `v0.3.0`, `0.0.0-ci.12` and `0.0.0-dev` and orders them the way semantic versioning does. |
@@ -39,6 +40,26 @@ Wakeful.Core  (net10.0, no UI, unit tested)
 | `TrayIcons` | Loads the embedded `.ico` variant that matches the state and the taskbar theme (`SystemUsesLightTheme`). |
 | `Theme` | The few text and link colors Wakeful sets itself, in light and dark variants. Windows follow the app theme (`AppsUseLightTheme`) through `Application.SetColorMode(System)`, which is called again on every theme change so the palette stays in step. |
 | `ThemedForm` | The base of all windows. WinForms themes buttons and boxes only when their handles are created, so on a theme change an open window recreates its handles and sets its own colors and the title bar again. What the user typed is kept. |
+
+## Keeping awake
+
+**The request.** In both modes, `KeepAwakeService` holds `SetThreadExecutionState` while it is active:
+it makes the request on start, renews it every 59 s, whatever the interval is, and takes it back on
+stop or dispose. That keeps the PC and the screen on. It also stops the screen saver and the
+inactivity lock, which was measured on Windows 11, although Microsoft's documentation says that the
+function does not stop the screen saver. If Windows refuses the request, key-press mode still
+starts, reports it and asks again with the next renewal; the other mode doesn't start.
+
+**The key press.** Key-press mode presses when Windows' last-input time is one interval old. The user
+and its own presses both move that time, so it never presses while the user is at the PC, and one
+rule covers the first press and the next ones. The timer is set for the exact moment the interval is
+up, and for a second at most, to notice the user coming back.
+
+**Blocked presses.** A press that counted moves Windows' last-input time. When it hasn't moved a second
+later, Windows dropped the press, usually because an app running as administrator is in front. The
+service then tries again every second. It raises `KeyPressBlocked` once each time the user is away
+(for 2 minutes or more), and `UserBackAfterBlock` when they return more than 30 s later. It tells its
+own presses apart from the user's input, but only for this and the *paused* state.
 
 ## Threading
 

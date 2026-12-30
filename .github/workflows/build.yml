@@ -83,6 +83,13 @@ jobs:
         run: |
           $exe = (Resolve-Path artifacts/publish/Wakeful.exe).Path
 
+          # Windows itself says whether Wakeful keeps the screen (DISPLAY) and the PC (SYSTEM) on.
+          function Assert-Request([bool]$expected, [string]$when) {
+            $count = @(powercfg /requests | Select-String 'Wakeful\.exe').Count
+            if ($count -ne ($expected ? 2 : 0)) { powercfg /requests; throw "$when`: Wakeful is listed $count times in powercfg /requests" }
+            "Request $($expected ? 'held' : 'gone'): $when"
+          }
+
           # A settings file from 0.4.3, with the two entries that 0.5.0 dropped.
           $settingsDir = Join-Path $env:APPDATA 'Wakeful'
           New-Item -ItemType Directory -Force $settingsDir | Out-Null
@@ -97,6 +104,7 @@ jobs:
             $null = $first.Handle  # keeps the exit code readable after the process ends
             Start-Sleep -Seconds 8
             if ($first.HasExited) { throw "Wakeful exited early with code $($first.ExitCode)" }
+            Assert-Request $true 'key-press mode'
 
             foreach ($forwarded in @('30 --key F16', '--mode stes', '--startoff')) {
               $second = Start-Process $exe -ArgumentList $forwarded -PassThru -Wait
@@ -104,6 +112,7 @@ jobs:
               if ($first.HasExited) { throw "First instance died after receiving: $forwarded" }
               "Forwarded: $forwarded"
               Start-Sleep -Seconds 2
+              Assert-Request ($forwarded -ne '--startoff') $forwarded
             }
 
             if (-not $first.WaitForExit(120000)) {
